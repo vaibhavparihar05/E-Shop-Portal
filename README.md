@@ -21,7 +21,7 @@ A full-featured PHP-based e-commerce website for online shopping with user manag
   - [📖 Usage](#-usage)
     - [For Customers](#for-customers)
     - [For Admins](#for-admins)
-  - [🔐 Default Credentials](#-default-credentials)
+  - [🔐 Local Demo Accounts](#-local-demo-accounts)
   - [🎨 Design Features](#-design-features)
   - [📝 Notes](#-notes)
   - [🔧 Future Enhancements](#-future-enhancements)
@@ -225,9 +225,9 @@ php
 
 ---
 
-## 🔐 Default Credentials
+## 🔐 Local Demo Accounts
 
-After importing eshopdb.sql, use these login credentials:
+The seed data in `eshopdb.sql` creates the following **demo accounts for local development only**, so you can explore the customer and admin flows after setup. They are sample data, not production credentials — remove or change them before any deployment:
 
 | Role | Email | Password |
 |------|-------|----------|
@@ -271,19 +271,19 @@ After importing eshopdb.sql, use these login credentials:
 - [ ] Wishlist functionality
 - [ ] Multi-category support
 - [ ] Stock management
-- [ ] Security improvements (password hashing, SQL injection prevention)
+- [ ] Production security hardening (password hashing with `password_hash()`, prepared statements throughout)
 
 ---
 
 ## 📄 License
 
-This project is for educational purposes. All rights reserved by VP.
+This project was built for educational purposes as a capstone project.
 
 ---
 
 ## 👨‍💻 Author
 
-Created by VP
+Created by **Vaibhav Parihar** — [GitHub](https://github.com/vaibhavparihar05) · [LinkedIn](https://www.linkedin.com/in/vaibhavparihar-83b3b7217)
 
 Feel free to modify and enhance this project according to your needs!
 

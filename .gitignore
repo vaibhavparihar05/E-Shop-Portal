@@ -1,0 +1,12 @@
+# PHP / local server
+/vendor/
+*.log
+
+# Environment / secrets
+.env
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
