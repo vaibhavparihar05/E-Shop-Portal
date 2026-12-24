@@ -1,0 +1,124 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Repositories;
+
+use PDO;
+
+final class ProductRepository
+{
+    private const SORTS = [
+        'featured' => 'p.is_featured DESC, p.id DESC',
+        'price_asc' => 'p.price ASC',
+        'price_desc' => 'p.price DESC',
+        'name_asc' => 'p.name ASC',
+    ];
+
+    public function __construct(private PDO $pdo) {}
+
+    public function categories(): array
+    {
+        return $this->pdo->query('SELECT * FROM categories ORDER BY name')->fetchAll();
+    }
+
+    public function featured(int $limit = 8): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT p.*, c.name AS category_name FROM products p
+             JOIN categories c ON c.id = p.category_id
+             WHERE p.is_featured = 1 ORDER BY p.id DESC LIMIT :limit'
+        );
+        $stmt->bindValue('limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /** @return array{items: array, total: int} */
+    public function search(?int $categoryId, string $query, string $sort, int $page, int $perPage = 9): array
+    {
+        $where = ['1=1'];
+        $params = [];
+        if ($categoryId !== null && $categoryId > 0) {
+            $where[] = 'p.category_id = :category_id';
+            $params['category_id'] = $categoryId;
+        }
+        if ($query !== '') {
+            $where[] = '(p.name LIKE :q1 OR p.description LIKE :q2 OR p.brand LIKE :q3)';
+            $params['q1'] = $params['q2'] = $params['q3'] = '%' . $query . '%';
+        }
+        $whereSql = implode(' AND ', $where);
+        $order = self::SORTS[$sort] ?? self::SORTS['featured'];
+
+        $count = $this->pdo->prepare("SELECT COUNT(*) FROM products p WHERE $whereSql");
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
+
+        $stmt = $this->pdo->prepare(
+            "SELECT p.*, c.name AS category_name FROM products p
+             JOIN categories c ON c.id = p.category_id
+             WHERE $whereSql ORDER BY $order LIMIT :limit OFFSET :offset"
+        );
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value);
+        }
+        $stmt->bindValue('limit', $perPage, PDO::PARAM_INT);
+        $stmt->bindValue('offset', max(0, ($page - 1) * $perPage), PDO::PARAM_INT);
+        $stmt->execute();
+        return ['items' => $stmt->fetchAll(), 'total' => $total];
+    }
+
+    public function find(int $id): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT p.*, c.name AS category_name FROM products p
+             JOIN categories c ON c.id = p.category_id WHERE p.id = :id LIMIT 1'
+        );
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        return $row === false ? null : $row;
+    }
+
+    /** @param int[] $ids */
+    public function findMany(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->pdo->prepare("SELECT * FROM products WHERE id IN ($placeholders)");
+        $stmt->execute(array_values($ids));
+        return $stmt->fetchAll();
+    }
+
+    public function create(array $data): int
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO products (category_id, name, brand, description, price, stock, is_featured)
+             VALUES (:category_id, :name, :brand, :description, :price, :stock, :is_featured)'
+        );
+        $stmt->execute($data);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function update(int $id, array $data): void
+    {
+        $data['id'] = $id;
+        $stmt = $this->pdo->prepare(
+            'UPDATE products SET category_id = :category_id, name = :name, brand = :brand,
+             description = :description, price = :price, stock = :stock, is_featured = :is_featured
+             WHERE id = :id'
+        );
+        $stmt->execute($data);
+    }
+
+    public function delete(int $id): void
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM products WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+    }
+
+    public function count(): int
+    {
+        return (int) $this->pdo->query('SELECT COUNT(*) FROM products')->fetchColumn();
+    }
+}

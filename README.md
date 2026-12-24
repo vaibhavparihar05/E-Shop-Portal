@@ -1,297 +1,150 @@
-# E-Shop Portal
+# E-Shop Portal v2
 
-A full-featured PHP-based e-commerce website for online shopping with user management, product catalog, shopping cart, and admin panel functionality.
+[![CI](https://github.com/vaibhavparihar05/E-Shop-Portal/actions/workflows/ci.yml/badge.svg)](https://github.com/vaibhavparihar05/E-Shop-Portal/actions/workflows/ci.yml)
 
-## 📋 Table of Contents
+A secure, modern rebuild of my PHP/MySQL e-commerce capstone (E&ICT Academy, IIT Kanpur) —
+same store, rebuilt properly: PHP 8.2, PDO prepared statements, hashed passwords, CSRF
+protection, a session cart with GST/shipping logic, checkout + order tracking, an admin
+panel, unit tests, Docker and GitHub Actions CI. No heavy framework — vanilla PHP with a
+clean layered structure (front controller → controllers → repositories/services → views).
 
-- [E-Shop Portal](#e-shop-portal)
-  - [📋 Table of Contents](#-table-of-contents)
-  - [🌟 Project Overview](#-project-overview)
-  - [✨ Features](#-features)
-    - [Customer Features](#customer-features)
-    - [Admin Features](#admin-features)
-  - [🛠 Technology Stack](#-technology-stack)
-  - [📁 Project Structure](#-project-structure)
-  - [🗄 Database Setup](#-database-setup)
-    - [Database Name: `eshopdb`](#database-name-eshopdb)
-    - [Using eshopdb.sql (Recommended)](#using-eshopdbsql-recommended)
-  - [⚙️ Installation](#️-installation)
-    - [Prerequisites](#prerequisites)
-    - [Steps](#steps)
-  - [📖 Usage](#-usage)
-    - [For Customers](#for-customers)
-    - [For Admins](#for-admins)
-  - [🔐 Local Demo Accounts](#-local-demo-accounts)
-  - [🎨 Design Features](#-design-features)
-  - [📝 Notes](#-notes)
-  - [🔧 Future Enhancements](#-future-enhancements)
-  - [📄 License](#-license)
-  - [👨‍💻 Author](#-author)
-  - [❓ Support](#-support)
+> **Demo store:** product data is seed/demo data and no real payments are processed.
+> Payment method at checkout (COD/UPI/Card) is recorded as the customer's choice only.
 
----
+## What changed: v1 → v2
 
-## 🌟 Project Overview
+| Area | v1 (capstone) | v2 (this rebuild) |
+|---|---|---|
+| Passwords | Plaintext seed passwords | `password_hash` / `password_verify`, demo users hashed at seed time |
+| Database access | Hardcoded `root` credentials, string-built queries | Env-based config, PDO with prepared statements everywhere |
+| Cart | Cookie-based cart | Server-side session cart with stock clamping |
+| Forms | No CSRF protection | CSRF tokens on every POST form |
+| Sessions | Default settings | HttpOnly + SameSite=Lax cookies, session id regenerated on login |
+| Output | Raw echoes | `e()` escaping helper on every dynamic value |
+| Structure | Code nested under `E SHOP PORTAL/project` | `public/` front controller, `src/` PSR-4 layers, `database/`, `tests/` |
+| UI | Dated HTML/CSS | Responsive design system (CSS custom properties, dark-mode friendly, mobile nav, empty states, focus states) |
+| Catalog | Category listing | Search + category filter + sorting + pagination, product detail pages |
+| Orders | Order placement | Transactional checkout, stock decrement, my-orders tracking, admin status updates |
+| Quality | No tests/CI | PHPUnit unit tests, GitHub Actions CI, Dependabot + safe auto-merge |
 
-E-Shop Portal is a complete e-commerce solution that allows customers to browse products, add items to cart, place orders, and manage their profiles. It also includes an admin panel for managing products, users, and orders.
+## Features (implemented)
 
----
+- **Storefront:** hero + featured products, category browsing, catalog search/filter/sort/pagination, product detail with stock state
+- **Cart:** add/update/remove, quantity clamped to stock, subtotal + GST-included breakdown + free shipping above ₹999 (₹79 below)
+- **Checkout:** login required, address + pincode validation, COD/UPI/Card recorded choice, order confirmation, stock decremented in a transaction
+- **Accounts:** register/login/logout, role-based admin guard
+- **Contact:** query form stored in DB for admin review
+- **Admin:** dashboard stats (revenue, orders, products, users, queries), product CRUD, order status updates, user list, query list
+- **UX:** responsive layout, mobile nav, toast + debounced search (progressive enhancement — core flows work without JS), accessible labels and focus states
 
-## ✨ Features
+## Screenshots
 
-### Customer Features
-- **User Registration** - Sign up with name, email, password, gender, mobile, and date of birth
-- **User Login/Logout** - Secure session-based authentication
-- **Product Catalog** - Browse products by category (Mobile, TV, Laptop)
-- **Product Details** - View detailed product information
-- **Shopping Cart** - Add/remove products, view cart count
-- **Order Placement** - Place orders from cart
-- **Contact Us** - Submit inquiries and feedback
-- **User Profile** - Personalized welcome message
+<!-- TODO: add real screenshots after first run, e.g. docs/screenshots/home.png, catalog.png, admin.png -->
+_Screenshots to be added after the first local run — home, catalog, product, cart and admin dashboard._
 
-### Admin Features
-- **Admin Panel** - Protected access for administrators only
-- **User Management** - Add new users, view all users
-- **Product Management** - Add new products, view all products
-- **Order Management** - View and manage customer orders
-- **Query/Feedback Management** - View customer queries and feedback
+## Quick start (Docker, recommended)
 
----
-
-## 🛠 Technology Stack
-
-| Component | Technology |
-|-----------|------------|
-| Frontend | HTML, CSS |
-| Backend | PHP |
-| Database | MySQL |
-| Server | Apache (XAMPP/WAMP) |
-| Development Environment | NetBeans IDE |
-
----
-
-## 📁 Project Structure
-
-```
-E SHOP PORTAL/
-├── admin.php              # Admin dashboard (protected)
-├── ANP.php               # Add New Product
-├── ANU.php               # Add New User
-├── bdconnection.php      # Database connection configuration
-├── cart.php              # Shopping cart page
-├── contact.php           # Contact/Feedback form
-├── delete.php            # Delete product from cart
-├── deleteproduct.php     # Delete product (admin)
-├── deleteuser.php        # Delete user (admin)
-├── design.php            # Design settings
-├── eshopdb.sql           # MySQL database schema with sample data
-├── homepage.php          # Home/Main page
-├── laptop.php            # Laptop products
-├── logout.php            # Logout handler
-├── mobile.php            # Mobile products
-├── mobiledesc.php        # Mobile product details
-├── mycart.php            # My cart page
-├── O.php                 # Orders management
-├── productmain.php       # Product main/details page
-├── QF.php                # Query/Feedback management
-├── README.md             # Project documentation
-├── shipping.php          # Shipping information
-├── signin.php            # User login
-├── signup.php            # User registration
-├── stylesheet.css        # Main CSS stylesheet
-├── tvdesc.php            # TV product details
-├── VAL.php               # View All Products (admin)
-├── VAU.php               # View All Users (admin)
-├── logo.jpg              # Website logo
-├── .gitignore            # Git ignore file
-├── PRODUCT/              # Product images directory
-│   ├── mobile1.jpg
-│   ├── mobile2.jpg
-│   ├── mobile3.jpg
-│   ├── mobile4.jpg
-│   ├── mobile5.jpg
-│   ├── poco.jpg
-│   ├── tv1.jpg
-│   ├── tv2.jpg
-│   ├── tv3.jpg
-│   ├── tv5.jpg
-│   └── tv6.jpg
-└── nbproject/            # NetBeans project files
+```bash
+git clone https://github.com/vaibhavparihar05/E-Shop-Portal.git
+cd E-Shop-Portal
+docker compose up --build
+# in a second terminal, seed demo users (passwords hashed at runtime):
+docker compose exec app php database/seed.php
 ```
 
----
+Open http://localhost:8080
 
-## 🗄 Database Setup
+Schema and demo catalog load automatically on first database start
+(`database/schema.sql` + `database/seed.sql` via MySQL init scripts).
+To reset everything: `docker compose down -v && docker compose up --build`, then re-run the seed.
 
-### Database Name: `eshopdb`
+## Quick start (local PHP + MySQL)
 
-###  Using eshopdb.sql (Recommended)
+Requirements: PHP 8.2+ (`pdo_mysql`, `mbstring`), Composer, MySQL 8.
 
-The project includes a ready-to-use SQL file `eshopdb.sql` that contains:
-- Complete database schema with all tables
-- Sample users (1 admin + 3 clients)
-- Sample products (mobiles & TVs)
-- Sample orders
-- Sample queries/feedback
-
-**To import the database:**
-1. Open phpMyAdmin (http://localhost/phpmyadmin)
-2. Click "Import" tab
-3. Select the `eshopdb.sql` file from your project folder
-4. Click "Go" to execute
-
-
-## ⚙️ Installation
-
-### Prerequisites
-- XAMPP/WAMP server
-- PHP 7.0 or higher
-- MySQL 5.0 or higher
-- Web browser (Chrome, Firefox, Edge)
-
-### Steps
-
-1. **Install XAMPP/WAMP**
-   - Download and install XAMPP from [apachefriends.org](https://www.apachefriends.org/)
-   - Start Apache and MySQL services
-
-2. **Setup Database**
-   - Open phpMyAdmin (http://localhost/phpmyadmin)
-   - Import the `eshopdb.sql` file (recommended)
-
-3. **Configure Database Connection**
-   - Edit `bdconnection.php` if needed:
-   
-```
-php
-<?php
-    const hostname="localhost";
-    const username="root";
-    const password="";
-    const database="eshopdb";
-?>
+```bash
+composer install
+cp .env.example .env   # edit DB credentials
+mysql -u root -p -e "CREATE DATABASE eshopdb;"
+mysql -u root -p eshopdb < database/schema.sql
+mysql -u root -p eshopdb < database/seed.sql
+php database/seed.php
+php -S localhost:8080 -t public
 ```
 
-4. **Deploy Project**
-   - Copy the project folder to `htdocs` (XAMPP) or `www` (WAMP)
-   - Or use the project directly from your development folder
-
-5. **Access the Website**
-   - Open your browser and navigate to:
-   - `http://localhost/your-project-folder/`
-
----
-
-## 📖 Usage
-
-### For Customers
-
-1. **Browse Products**
-   - Visit the homepage
-   - Click on Mobile, TV, or Laptop categories to view products
-
-2. **Register/Login**
-   - Click "Sign Up" to create an account
-   - Click "Sign In" to log in
-
-3. **Add to Cart**
-   - Click on any product to view details
-   - Click "Add to Cart" button
-
-4. **Place Order**
-   - Go to Cart
-   - Review items
-   - Click "Place Order"
-
-### For Admins
-
-1. **Access Admin Panel**
-   - Log in with admin credentials
-   - Click "Admin" in the navigation menu
-
-2. **Manage Products**
-   - Add New Products
-   - View All Products
-   - Delete Products
-
-3. **Manage Users**
-   - Add New Users
-   - View All Users
-   - Delete Users
-
-4. **View Orders & Queries**
-   - Check customer orders
-   - Review customer feedback/queries
-
----
-
-## 🔐 Local Demo Accounts
-
-The seed data in `eshopdb.sql` creates the following **demo accounts for local development only**, so you can explore the customer and admin flows after setup. They are sample data, not production credentials — remove or change them before any deployment:
+## Demo accounts (local only)
 
 | Role | Email | Password |
-|------|-------|----------|
-| Admin | admin@eshop.com | admin123 |
-| Client | john@example.com | john123 |
-| Client | jane@example.com | jane123 |
-| Client | bob@example.com | bob123 |
+|---|---|---|
+| Admin | `admin@eshop.local` | `Admin@123` |
+| Customer | `customer@eshop.local` | `Customer@123` |
 
----
+These exist only in your local database, created by `database/seed.php` with hashed
+passwords. Never use them on a public deployment.
 
-## 🎨 Design Features
+## Environment variables
 
-- Responsive navigation bar
-- Product grid layout
-- Shopping cart counter
-- User session management
-- Form validation
-- Gradient backgrounds
-- Custom CSS styling
+| Variable | Default (Docker) | Purpose |
+|---|---|---|
+| `DB_HOST` | `db` | MySQL host |
+| `DB_PORT` | `3306` | MySQL port |
+| `DB_NAME` | `eshopdb` | Database name |
+| `DB_USER` | `eshop` | Database user |
+| `DB_PASS` | local-only value in compose | Database password |
+| `APP_ENV` | `local` | Environment label |
 
----
+## Architecture
 
-## 📝 Notes
+```
+public/index.php        Front controller + router (session hardening, route table)
+public/assets/          CSS design system + progressive-enhancement JS
+src/Controllers/        Shop, Auth, Cart, Order, Admin (thin; validation + flow)
+src/Repositories/       All SQL lives here — PDO prepared statements only
+src/Services/           Pure logic: CartService (totals/GST/shipping), Validator
+src/Security/Csrf.php   CSRF token generation/validation
+src/Views/              Templates rendered inside a shared layout, escaped with e()
+database/               schema.sql, seed.sql (catalog), seed.php (demo users)
+tests/                  PHPUnit unit tests (cart maths, validation, CSRF, formatting)
+```
 
-- This project uses cookies for cart functionality
-- Sessions are used for user authentication
-- Admin panel is protected and accessible only to users with role='Admin'
-- Product images are stored in the `PRODUCT/` directory
-- Database credentials should be changed for production use
+## Security notes
 
----
+- PDO prepared statements with emulated prepares disabled; no string-built SQL with user input
+- Passwords hashed with `password_hash` (bcrypt via `PASSWORD_DEFAULT`); no plaintext anywhere
+- CSRF tokens (`hash_equals` comparison) required on every POST
+- Session cookies HttpOnly + SameSite=Lax (+ Secure on HTTPS); session id regenerated on login
+- Role check on every admin route; output escaping on every dynamic value
+- Secrets come from environment variables; `.env` is git-ignored
 
-## 🔧 Future Enhancements
+## Tests & CI
 
-- [ ] Payment gateway integration
-- [ ] Email notifications
-- [ ] Order tracking
-- [ ] Product search functionality
-- [ ] User profile management
-- [ ] Product reviews and ratings
-- [ ] Wishlist functionality
-- [ ] Multi-category support
-- [ ] Stock management
-- [ ] Production security hardening (password hashing with `password_hash()`, prepared statements throughout)
+```bash
+composer test        # PHPUnit unit tests (no database needed)
+composer lint        # php -l across the codebase
+```
 
----
+GitHub Actions runs lint + tests on every push/PR to `main`. Dependabot opens weekly
+Composer/Actions update PRs; the auto-merge workflow enables squash auto-merge only for
+Dependabot or `automerge`-labelled PRs, and only after required checks pass
+(repo setting “Allow auto-merge” must be enabled once).
 
-## 📄 License
+## Roadmap
 
-This project was built for educational purposes as a capstone project.
+- Real payment gateway integration (Razorpay/Stripe) with webhook verification
+- Wishlist, product reviews/ratings, coupons
+- Product image uploads with validation + object storage
+- REST API + mobile-friendly PWA shell
+- Email notifications for order status changes
+- Full-text search and faceted filters
 
----
+## Author
 
-## 👨‍💻 Author
+**Vaibhav Parihar** — [GitHub](https://github.com/vaibhavparihar05) ·
+[LinkedIn](https://www.linkedin.com/in/vaibhav-parihar-83b3b7217)
 
-Created by **Vaibhav Parihar** — [GitHub](https://github.com/vaibhavparihar05) · [LinkedIn](https://www.linkedin.com/in/vaibhavparihar-83b3b7217)
+Origin: full-stack capstone via E&ICT Academy, IIT Kanpur. v2 is a ground-up rebuild;
+the legacy version's product names, categories and INR prices were carried over as seed data.
 
-Feel free to modify and enhance this project according to your needs!
+## License
 
----
-
-## ❓ Support
-
-For any issues or questions:
-- Check the code comments
-- Review the database schema
-- Ensure all prerequisites are installed correctly
+[MIT](LICENSE)

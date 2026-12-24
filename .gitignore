@@ -1,12 +1,5 @@
-# PHP / local server
 /vendor/
-*.log
-
-# Environment / secrets
 .env
-
-# Editors / OS
-.vscode/
-.idea/
+.phpunit.result.cache
+*.log
 .DS_Store
-Thumbs.db

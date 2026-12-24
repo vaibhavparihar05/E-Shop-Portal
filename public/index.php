@@ -1,0 +1,88 @@
+<?php
+declare(strict_types=1);
+
+use App\Config\Config;
+use App\Controllers\AdminController;
+use App\Controllers\AuthController;
+use App\Controllers\CartController;
+use App\Controllers\OrderController;
+use App\Controllers\ShopController;
+use App\Database\Database;
+use App\Repositories\OrderRepository;
+use App\Repositories\ProductRepository;
+use App\Repositories\QueryRepository;
+use App\Repositories\UserRepository;
+
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+Config::loadEnv($root . '/.env');
+
+session_set_cookie_params([
+    'httponly' => true,
+    'samesite' => 'Lax',
+    'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+]);
+session_start();
+
+$pdo = Database::pdo();
+$products = new ProductRepository($pdo);
+$users = new UserRepository($pdo);
+$orders = new OrderRepository($pdo);
+$queries = new QueryRepository($pdo);
+$shop = new ShopController($products, $queries);
+$auth = new AuthController($users);
+$cart = new CartController($products);
+$order = new OrderController($orders, $cart);
+$admin = new AdminController($products, $orders, $users, $queries);
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$path = '/' . trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
+if ($path !== '/') {
+    $path = rtrim($path, '/');
+}
+
+/** @var array<int, array{0:string,1:string,2:callable}> $routes */
+$routes = [
+    ['GET', '/', fn() => $shop->home()],
+    ['GET', '/catalog', fn() => $shop->catalog()],
+    ['GET', '/product/{id}', fn(int $id) => $shop->product($id)],
+    ['GET', '/contact', fn() => $shop->contactForm()],
+    ['POST', '/contact', fn() => $shop->contactSubmit()],
+    ['GET', '/register', fn() => $auth->registerForm()],
+    ['POST', '/register', fn() => $auth->register()],
+    ['GET', '/login', fn() => $auth->loginForm()],
+    ['POST', '/login', fn() => $auth->login()],
+    ['POST', '/logout', fn() => $auth->logout()],
+    ['GET', '/cart', fn() => $cart->index()],
+    ['POST', '/cart/add', fn() => $cart->add()],
+    ['POST', '/cart/update', fn() => $cart->update()],
+    ['POST', '/cart/remove', fn() => $cart->remove()],
+    ['GET', '/checkout', fn() => $order->checkoutForm()],
+    ['POST', '/checkout', fn() => $order->checkout()],
+    ['GET', '/orders', fn() => $order->myOrders()],
+    ['GET', '/admin', fn() => $admin->dashboard()],
+    ['GET', '/admin/products', fn() => $admin->products()],
+    ['GET', '/admin/products/new', fn() => $admin->productForm()],
+    ['POST', '/admin/products/new', fn() => $admin->productSave()],
+    ['GET', '/admin/products/{id}/edit', fn(int $id) => $admin->productForm($id)],
+    ['POST', '/admin/products/{id}/edit', fn(int $id) => $admin->productSave($id)],
+    ['POST', '/admin/products/{id}/delete', fn(int $id) => $admin->productDelete($id)],
+    ['GET', '/admin/orders', fn() => $admin->orders()],
+    ['POST', '/admin/orders/{id}/status', fn(int $id) => $admin->orderStatus($id)],
+    ['GET', '/admin/users', fn() => $admin->users()],
+    ['GET', '/admin/queries', fn() => $admin->queries()],
+];
+
+foreach ($routes as [$routeMethod, $pattern, $handler]) {
+    if ($routeMethod !== $method) {
+        continue;
+    }
+    $regex = '#^' . preg_replace('#\{id\}#', '(\d+)', $pattern) . '$#';
+    if (preg_match($regex, $path, $matches) === 1) {
+        $handler(...array_map('intval', array_slice($matches, 1)));
+        exit;
+    }
+}
+
+http_response_code(404);
+view('errors/404', ['title' => 'Not found — E-Shop Portal']);
