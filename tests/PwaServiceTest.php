@@ -35,7 +35,7 @@ final class PwaServiceTest extends TestCase
 
     public function testAccountAndCheckoutPathsAreNetworkOnly(): void
     {
-        foreach (['/login', '/register', '/logout', '/admin', '/admin/orders', '/cart', '/checkout', '/orders', '/orders/5/invoice', '/wishlist', '/search/suggestions?q=a', '/api/products', '/api/admin/stats'] as $path) {
+        foreach (['/login', '/register', '/logout', '/admin', '/admin/orders', '/cart', '/checkout', '/orders', '/orders/5/invoice', '/wishlist', '/loyalty', '/search/suggestions?q=a', '/api/products', '/api/admin/stats'] as $path) {
             self::assertTrue(PwaService::isNetworkOnly($path), $path);
             self::assertFalse(PwaService::shouldCache('GET', $path), $path);
         }

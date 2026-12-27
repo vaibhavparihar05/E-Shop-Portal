@@ -22,6 +22,7 @@
     <a href="/contact">Contact</a>
     <?php if ($user !== null): ?>
       <a href="/orders">My orders</a>
+      <a href="/loyalty">Loyalty</a>
       <?php if (is_admin()): ?><a href="/admin">Admin</a><?php endif; ?>
     <?php endif; ?>
   </nav>

@@ -72,6 +72,9 @@ final class AuthController
     private function signIn(array $user): void
     {
         session_regenerate_id(true);
+        // Points belong to an account; never carry a redemption
+        // selection across a sign-in.
+        unset($_SESSION['loyalty_points']);
         $_SESSION['user'] = [
             'id' => (int) $user['id'],
             'name' => $user['name'],

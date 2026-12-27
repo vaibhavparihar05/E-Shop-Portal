@@ -31,7 +31,7 @@ final class AnalyticsRepository
         $end = new \DateTimeImmutable($today);
         $start = $end->modify('-' . ($days - 1) . ' days')->format('Y-m-d');
         $stmt = $this->pdo->prepare(
-            'SELECT id, subtotal, shipping, total, status, created_at
+            'SELECT id, subtotal, shipping, total, loyalty_discount, status, created_at
              FROM orders
              WHERE created_at >= :start
                AND created_at < DATE_ADD(:today, INTERVAL 1 DAY)
@@ -53,7 +53,7 @@ final class AnalyticsRepository
     public function allOrdersSummary(): array
     {
         return $this->pdo->query(
-            'SELECT subtotal, shipping, total, status, created_at
+            'SELECT subtotal, shipping, total, loyalty_discount, status, created_at
              FROM orders ORDER BY id DESC LIMIT 5000'
         )->fetchAll();
     }

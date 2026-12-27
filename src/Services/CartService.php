@@ -14,6 +14,11 @@ use DateTimeImmutable;
  * threshold on the pre-coupon subtotal, discount applied before the
  * GST component is reported (discount reduces taxable value), shipping
  * added last (waived by a free-shipping coupon).
+ *
+ * Loyalty points (see LoyaltyService) redeem after the coupon, capped
+ * at 20% of the after-coupon subtotal; the combined discount reduces
+ * taxable value the same way. Points are earned on the final total
+ * (after every discount, including shipping), credited on delivery.
  */
 final class CartService
 {
@@ -23,14 +28,20 @@ final class CartService
 
     /**
      * @param array<int, array{price: float|int|string, quantity: int}> $items
-     * @return array{subtotal: float, discount: float, discounted_subtotal: float,
-     *               gst_included: float, shipping: float, total: float, item_count: int,
+     * @return array{subtotal: float, discount: float, coupon_discount: float,
+     *               loyalty_discount: float, loyalty_points_redeemed: int,
+     *               loyalty_points_to_earn: int, loyalty_balance: int,
+     *               loyalty_max_redeemable: int, loyalty_error: ?string,
+     *               discounted_subtotal: float, gst_included: float, shipping: float,
+     *               total: float, item_count: int,
      *               coupon_code: ?string, coupon_error: ?string}
      */
     public static function totals(
         array $items,
         ?string $couponCode = null,
-        ?DateTimeImmutable $today = null
+        ?DateTimeImmutable $today = null,
+        int $loyaltyPointsRequested = 0,
+        int $loyaltyBalance = 0
     ): array {
         $subtotal = 0.0;
         $count = 0;
@@ -61,14 +72,32 @@ final class CartService
             }
         }
 
-        $discounted = round($subtotal - $discount, 2);
+        $afterCoupon = round($subtotal - $discount, 2);
+        $redemption = LoyaltyService::redemption(
+            $loyaltyPointsRequested,
+            $afterCoupon,
+            $loyaltyBalance
+        );
+        $discounted = round($afterCoupon - $redemption['discount'], 2);
+        $total = round($discounted + $shipping, 2);
         return [
             'subtotal' => $subtotal,
-            'discount' => $discount,
+            // Combined discount kept for existing callers/invoice maths.
+            'discount' => round($discount + $redemption['discount'], 2),
+            'coupon_discount' => $discount,
+            'loyalty_discount' => $redemption['discount'],
+            'loyalty_points_redeemed' => $redemption['points'],
+            'loyalty_points_to_earn' => LoyaltyService::earnForOrderTotal($total),
+            'loyalty_balance' => $loyaltyBalance,
+            'loyalty_max_redeemable' => LoyaltyService::maxRedeemablePoints(
+                $afterCoupon,
+                $loyaltyBalance
+            ),
+            'loyalty_error' => $redemption['error'],
             'discounted_subtotal' => $discounted,
             'gst_included' => round($discounted - ($discounted / (1 + self::GST_RATE)), 2),
             'shipping' => $shipping,
-            'total' => round($discounted + $shipping, 2),
+            'total' => $total,
             'item_count' => $count,
             'coupon_code' => $appliedCode,
             'coupon_error' => $couponError,

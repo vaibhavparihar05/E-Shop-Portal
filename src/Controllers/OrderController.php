@@ -47,6 +47,10 @@ final class OrderController
             flash('error', 'Your coupon no longer applies: ' . $totals['coupon_error']);
             redirect('/cart');
         }
+        if ($totals['loyalty_error'] !== null) {
+            flash('error', 'Your loyalty points no longer apply: ' . $totals['loyalty_error']);
+            redirect('/cart');
+        }
         $errors = Validator::checkout($_POST);
         if ($errors !== []) {
             view('checkout', [
@@ -68,17 +72,28 @@ final class OrderController
         }
         // Payment method is recorded as the customer's choice only.
         // No payment gateway is integrated (see README roadmap).
-        $orderId = $this->orders->create(
-            (int) current_user()['id'],
-            $items,
-            $totals,
-            trim((string) $_POST['address']),
-            trim((string) $_POST['pincode']),
-            (string) $_POST['payment_method']
-        );
+        try {
+            $orderId = $this->orders->create(
+                (int) current_user()['id'],
+                $items,
+                $totals,
+                trim((string) $_POST['address']),
+                trim((string) $_POST['pincode']),
+                (string) $_POST['payment_method']
+            );
+        } catch (\DomainException $e) {
+            // e.g. points balance changed between cart and checkout
+            flash('error', $e->getMessage());
+            redirect('/cart');
+        }
         $_SESSION['cart'] = [];
-        unset($_SESSION['coupon_code']);
-        view('confirmation', ['title' => 'Order placed — E-Shop Portal', 'orderId' => $orderId]);
+        unset($_SESSION['coupon_code'], $_SESSION['loyalty_points']);
+        view('confirmation', [
+            'title' => 'Order placed — E-Shop Portal',
+            'orderId' => $orderId,
+            'pointsToEarn' => $totals['loyalty_points_to_earn'],
+            'pointsRedeemed' => $totals['loyalty_points_redeemed'],
+        ]);
     }
 
     public function myOrders(): void

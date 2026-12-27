@@ -15,8 +15,9 @@ namespace App\Services;
  *   there is no payment/settlement data behind these figures — this is
  *   a demo store, so "revenue" means recorded order totals.
  * - Coupon discount is derived, not stored: max(0, subtotal + shipping
- *   - total) per non-cancelled order (same derivation as the invoice).
- *   The coupon code itself is not persisted on the order.
+ *   - total) per non-cancelled order (same derivation as the invoice),
+ *   minus the stored loyalty_discount so points are not mislabelled
+ *   as coupon. The coupon code itself is not persisted on the order.
  * - Top products rank by units sold in non-cancelled orders, using the
  *   product name snapshot stored on the order item.
  */
@@ -153,7 +154,8 @@ final class AnalyticsService
             }
             $discount = round(
                 (float) ($order['subtotal'] ?? 0) + (float) ($order['shipping'] ?? 0)
-                - (float) ($order['total'] ?? 0),
+                - (float) ($order['total'] ?? 0)
+                - max(0.0, (float) ($order['loyalty_discount'] ?? 0)),
                 2
             );
             if ($discount > 0) {

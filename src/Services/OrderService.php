@@ -14,10 +14,12 @@ namespace App\Services;
  *   shows progression state without inventing timestamps for steps
  *   that were never recorded (timestamp stays null).
  * - The coupon code/discount are not persisted on the order record
- *   (see README roadmap). The discount is therefore derived as
- *   subtotal + shipping - total, which is exact for orders placed by
- *   this app: subtotal is stored pre-coupon, shipping post-coupon,
- *   total = discounted subtotal + shipping.
+ *   (see README roadmap). The combined discount is therefore derived
+ *   as subtotal + shipping - total, which is exact for orders placed
+ *   by this app: subtotal is stored pre-discount, shipping
+ *   post-discount, total = discounted subtotal + shipping. The
+ *   loyalty portion IS stored (loyalty_discount), so the coupon
+ *   portion is the derived remainder.
  */
 final class OrderService
 {
@@ -107,12 +109,19 @@ final class OrderService
      * how checkout reported it.
      *
      * @param array{subtotal?: float|int|string, shipping?: float|int|string,
-     *              total?: float|int|string, coupon_code?: ?string} $order
+     *              total?: float|int|string, coupon_code?: ?string,
+     *              loyalty_discount?: float|int|string,
+     *              loyalty_points_redeemed?: int|string,
+     *              loyalty_points_earned?: int|string,
+     *              loyalty_state?: ?string} $order
      * @param array<int, array{product_name?: string, unit_price?: float|int|string,
      *              quantity?: int|string}> $items
      * @return array{lines: array<int, array{name: string, unit_price: float,
      *        quantity: int, line_total: float}>, items_subtotal: float,
-     *        subtotal: float, discount: float, discounted_subtotal: float,
+     *        subtotal: float, discount: float, coupon_discount: float,
+     *        loyalty_discount: float, loyalty_points_redeemed: int,
+     *        loyalty_points_earned: int, loyalty_state: string,
+     *        discounted_subtotal: float,
      *        taxable_value: float, gst_included: float, gst_rate: float,
      *        shipping: float, total: float, coupon_code: ?string,
      *        consistent: bool}
@@ -148,12 +157,18 @@ final class OrderService
 
         $couponCode = $order['coupon_code'] ?? null;
         $couponCode = is_string($couponCode) && trim($couponCode) !== '' ? trim($couponCode) : null;
+        $loyaltyDiscount = round(max(0.0, (float) ($order['loyalty_discount'] ?? 0)), 2);
 
         return [
             'lines' => $lines,
             'items_subtotal' => $itemsSubtotal,
             'subtotal' => $subtotal,
             'discount' => $discount,
+            'coupon_discount' => round(max(0.0, $discount - $loyaltyDiscount), 2),
+            'loyalty_discount' => $loyaltyDiscount,
+            'loyalty_points_redeemed' => max(0, (int) ($order['loyalty_points_redeemed'] ?? 0)),
+            'loyalty_points_earned' => max(0, (int) ($order['loyalty_points_earned'] ?? 0)),
+            'loyalty_state' => (string) ($order['loyalty_state'] ?? 'none'),
             'discounted_subtotal' => $discounted,
             'taxable_value' => round($discounted - $gstIncluded, 2),
             'gst_included' => $gstIncluded,
@@ -163,6 +178,7 @@ final class OrderService
             'coupon_code' => $couponCode,
             // Stored figures agree with each other and with the items.
             'consistent' => $rawDiscount >= 0.0
+                && $loyaltyDiscount <= $discount + 0.01
                 && abs($itemsSubtotal - $subtotal) <= 0.01
                 && $discounted >= 0.0,
         ];

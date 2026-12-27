@@ -19,6 +19,21 @@
       <?php $timeline = $order['timeline']; require __DIR__ . '/partials/order_timeline.php'; ?>
       <p><strong>Total: <?= e(format_inr($order['total'])) ?></strong>
         · <a href="/orders/<?= e($order['id']) ?>/invoice">View / print invoice</a></p>
+      <?php if (($order['loyalty_state'] ?? 'none') !== 'none'): ?>
+        <p class="muted">Loyalty:
+          <?php if ((int) $order['loyalty_points_redeemed'] > 0): ?>
+            <?= e(number_format((int) $order['loyalty_points_redeemed'])) ?> points redeemed
+            (−<?= e(format_inr($order['loyalty_discount'])) ?>) ·
+          <?php endif; ?>
+          <?php if ($order['loyalty_state'] === 'pending'): ?>
+            <?= e(number_format((int) $order['loyalty_points_earned'])) ?> points pending, credited on delivery
+          <?php elseif ($order['loyalty_state'] === 'earned'): ?>
+            <?= e(number_format((int) $order['loyalty_points_earned'])) ?> points credited
+          <?php else: ?>
+            points reversed/refunded on cancellation
+          <?php endif; ?>
+          · <a href="/loyalty">Points history</a></p>
+      <?php endif; ?>
     </section>
   <?php endforeach; ?>
 <?php endif; ?>

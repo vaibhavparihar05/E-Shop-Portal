@@ -43,10 +43,16 @@
 
   <dl class="invoice-totals">
     <div><dt>Subtotal</dt><dd><?= e(format_inr($invoice['subtotal'])) ?></dd></div>
-    <?php if ($invoice['discount'] > 0): ?>
+    <?php if ($invoice['coupon_discount'] > 0): ?>
       <div class="discount-row">
-        <dt>Discount<?php if ($invoice['coupon_code'] !== null): ?> (<?= e($invoice['coupon_code']) ?>)<?php else: ?> (coupon applied at checkout; code not stored)<?php endif; ?></dt>
-        <dd>−<?= e(format_inr($invoice['discount'])) ?></dd>
+        <dt>Coupon discount<?php if ($invoice['coupon_code'] !== null): ?> (<?= e($invoice['coupon_code']) ?>)<?php else: ?> (applied at checkout; code not stored)<?php endif; ?></dt>
+        <dd>−<?= e(format_inr($invoice['coupon_discount'])) ?></dd>
+      </div>
+    <?php endif; ?>
+    <?php if ($invoice['loyalty_discount'] > 0): ?>
+      <div class="discount-row">
+        <dt>Loyalty points redeemed (<?= e(number_format($invoice['loyalty_points_redeemed'])) ?>)</dt>
+        <dd>−<?= e(format_inr($invoice['loyalty_discount'])) ?></dd>
       </div>
     <?php endif; ?>
     <div><dt>Taxable value</dt><dd><?= e(format_inr($invoice['taxable_value'])) ?></dd></div>
@@ -58,6 +64,12 @@
   </dl>
   <p class="muted">Prices are GST-inclusive; the GST component above is shown for
   transparency and is not added on top.</p>
+  <?php if ($invoice['loyalty_state'] !== 'none' && $invoice['loyalty_points_earned'] > 0): ?>
+    <p class="muted">Loyalty: <?= e(number_format($invoice['loyalty_points_earned'])) ?> points
+    <?= $invoice['loyalty_state'] === 'earned' ? 'credited on delivery'
+        : ($invoice['loyalty_state'] === 'pending' ? 'pending, credited on delivery'
+        : 'reversed on cancellation') ?>.</p>
+  <?php endif; ?>
   <?php if (!$invoice['consistent']): ?>
     <p class="muted">Note: stored order figures do not fully reconcile with the
     item list; totals shown are the stored order totals.</p>

@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS orders (
     pincode VARCHAR(6) NOT NULL,
     payment_method ENUM('cod', 'upi', 'card') NOT NULL DEFAULT 'cod',
     status ENUM('placed', 'confirmed', 'shipped', 'delivered', 'cancelled') NOT NULL DEFAULT 'placed',
+    loyalty_points_earned INT NOT NULL DEFAULT 0,
+    loyalty_points_redeemed INT NOT NULL DEFAULT 0,
+    loyalty_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    loyalty_state ENUM('none', 'pending', 'earned', 'cancelled') NOT NULL DEFAULT 'none',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
     INDEX idx_orders_user (user_id)
@@ -88,4 +92,19 @@ CREATE TABLE IF NOT EXISTS product_reviews (
     CONSTRAINT chk_reviews_rating CHECK (rating BETWEEN 1 AND 5),
     UNIQUE KEY uq_reviews_product_user (product_id, user_id),
     INDEX idx_reviews_product_created (product_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS loyalty_transactions (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    order_id BIGINT UNSIGNED NULL,
+    type ENUM('earn', 'redeem', 'redeem_refund', 'earn_reversal') NOT NULL,
+    points INT NOT NULL,
+    description VARCHAR(190) NOT NULL DEFAULT '',
+    expires_at DATETIME NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_loyalty_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_loyalty_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL,
+    INDEX idx_loyalty_user_created (user_id, created_at, id),
+    INDEX idx_loyalty_order (order_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

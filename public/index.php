@@ -6,12 +6,14 @@ use App\Controllers\AdminController;
 use App\Controllers\ApiController;
 use App\Controllers\AuthController;
 use App\Controllers\CartController;
+use App\Controllers\LoyaltyController;
 use App\Controllers\OrderController;
 use App\Controllers\ReviewController;
 use App\Controllers\ShopController;
 use App\Controllers\WishlistController;
 use App\Database\Database;
 use App\Repositories\AnalyticsRepository;
+use App\Repositories\LoyaltyRepository;
 use App\Repositories\OrderRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\QueryRepository;
@@ -38,7 +40,9 @@ $reviews = new ReviewRepository($pdo);
 $shop = new ShopController($products, $queries, $reviews);
 $review = new ReviewController($products, $reviews);
 $auth = new AuthController($users);
-$cart = new CartController($products);
+$loyalty = new LoyaltyRepository($pdo);
+$cart = new CartController($products, $loyalty);
+$loyaltyPage = new LoyaltyController($loyalty);
 $wishlist = new WishlistController($products);
 $order = new OrderController($orders, $cart);
 $analytics = new AnalyticsRepository($pdo);
@@ -73,6 +77,9 @@ $routes = [
     ['POST', '/cart/remove', fn() => $cart->remove()],
     ['POST', '/cart/coupon', fn() => $cart->applyCoupon()],
     ['POST', '/cart/coupon/remove', fn() => $cart->removeCoupon()],
+    ['POST', '/cart/loyalty', fn() => $cart->applyLoyalty()],
+    ['POST', '/cart/loyalty/remove', fn() => $cart->removeLoyalty()],
+    ['GET', '/loyalty', fn() => $loyaltyPage->index()],
     ['GET', '/wishlist', fn() => $wishlist->index()],
     ['POST', '/wishlist/toggle', fn() => $wishlist->toggle()],
     ['POST', '/wishlist/remove', fn() => $wishlist->remove()],

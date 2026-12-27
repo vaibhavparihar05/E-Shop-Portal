@@ -2,6 +2,62 @@
 
 All notable changes to E-Shop Portal v2. Dates are IST.
 
+## 2026-12-27 — Loyalty points (earn, redeem, expiry, history)
+
+- Earn 5 points per ₹100 of the final order total (rounded down,
+  computed in pure `LoyaltyService`). Points are pending while an
+  order is in flight and credited when an admin marks it delivered;
+  confirmation, cart, checkout, my-orders and invoice all show the
+  pending/credited state honestly.
+- Redeem in the cart (login required, CSRF): from 10 points,
+  1 point = ₹1, capped at 20% of the after-coupon subtotal so points
+  never pay for shipping or a whole order. Requests above the cap
+  clamp with a notice; requests that cannot apply surface an error
+  and checkout blocks rather than silently changing the price.
+  Pricing order: coupon first, then points, GST component recomputed
+  on the combined discounted subtotal.
+- Ledger, not a counter: `loyalty_transactions` records earn /
+  redeem / redeem_refund / earn_reversal with signed points and
+  expiry; balance, expired, expiring-soon (30 days), next expiry and
+  lifetime figures are computed FIFO by earliest-expiring lot in
+  `LoyaltyService::summarize`. Points expire 365 days after credit;
+  expiry is computed on read — no cron, no "expire" rows, no
+  notifications (stated in UI/README).
+- Transactional integrity: checkout deducts redemption inside the
+  order transaction after a `FOR UPDATE` balance re-check (the same
+  points cannot be spent by two simultaneous checkouts); delivery
+  credit, cancellation refund/reversal, delivered→in-flight
+  un-credit and cancelled→restored re-redemption all move points in
+  the same transaction as the status change (`loyalty_state` on the
+  order). A reversal cycle can take the balance negative; the
+  deficit is carried and future earnings pay it off first.
+- `/loyalty` page (login required, service-worker network-only):
+  balance + rupee value, pending points, expiry warnings, programme
+  rules and newest-first history with order links. Nav link added.
+- Schema: loyalty columns on `orders` + `loyalty_transactions` table
+  in `schema.sql`, run-once migration
+  `database/migrations/2026-12-27_loyalty_points.sql` for existing
+  DBs. Existing orders keep `loyalty_state = 'none'` and earn
+  nothing retroactively — no invented balances.
+- Invoice and admin analytics now split the stored loyalty discount
+  from the derived coupon discount instead of mislabelling points
+  as coupon.
+- 11 new DB-free PHPUnit tests (86 total): earn rounding, redeem
+  cap/balance/minimum, clamp + error cases, 365-day expiry, FIFO
+  consumption with expired remainder, expired lots cannot be spent
+  (deficit carried and repaid), refund/reversal/expiring-soon,
+  cart coupon+loyalty stacking with GST/earn arithmetic, loyalty
+  error leaving the price unchanged, invoice/analytics split.
+  PHP is not available in the authoring sandbox, so lint/tests run
+  in GitHub CI. Commit/CI recorded after push.
+- Honest limits: no tiers, bonus campaigns, referral/review points,
+  expiry reminders, or points transfer; earn rate is a flat demo
+  5% with no margin modelling.
+- Why: repeat-purchase mechanics are core e-commerce surface area;
+  doing them as an auditable ledger with expiry lots and
+  cancellation reversals proves transactional thinking, not just a
+  balance column.
+
 ## 2026-12-27 — REST API (public catalog + API-key admin stats)
 
 - Read-only JSON API: `GET /api/products` (relevance search `q` with

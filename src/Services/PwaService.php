@@ -57,7 +57,7 @@ final class PwaService
     public static function isNetworkOnly(string $path): bool
     {
         $path = '/' . ltrim((string) parse_url($path, PHP_URL_PATH), '/');
-        foreach (['/login', '/register', '/logout', '/admin', '/cart', '/checkout', '/orders', '/wishlist', '/search/suggestions', '/api'] as $prefix) {
+        foreach (['/login', '/register', '/logout', '/admin', '/cart', '/checkout', '/orders', '/wishlist', '/loyalty', '/search/suggestions', '/api'] as $prefix) {
             if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
                 return true;
             }

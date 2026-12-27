@@ -29,10 +29,13 @@
     </ul>
     <dl>
       <div><dt>Subtotal</dt><dd><?= e(format_inr($totals['subtotal'])) ?></dd></div>
-      <?php if ($totals['discount'] > 0): ?>
-        <div class="discount-row"><dt>Coupon <?= e($totals['coupon_code']) ?></dt><dd>−<?= e(format_inr($totals['discount'])) ?></dd></div>
+      <?php if ($totals['coupon_discount'] > 0): ?>
+        <div class="discount-row"><dt>Coupon <?= e($totals['coupon_code']) ?></dt><dd>−<?= e(format_inr($totals['coupon_discount'])) ?></dd></div>
       <?php elseif ($totals['coupon_code'] !== null): ?>
         <div class="discount-row"><dt>Coupon <?= e($totals['coupon_code']) ?></dt><dd>Applied</dd></div>
+      <?php endif; ?>
+      <?php if ($totals['loyalty_discount'] > 0): ?>
+        <div class="discount-row"><dt>Loyalty points (<?= e(number_format($totals['loyalty_points_redeemed'])) ?>)</dt><dd>−<?= e(format_inr($totals['loyalty_discount'])) ?></dd></div>
       <?php endif; ?>
       <?php if ($totals['coupon_error'] !== null): ?>
         <div><dt>Coupon</dt><dd class="field-error"><?= e($totals['coupon_error']) ?> <a href="/cart">Fix in cart</a></dd></div>
@@ -41,5 +44,9 @@
       <div><dt>Shipping</dt><dd><?= $totals['shipping'] === 0.0 ? 'Free' : e(format_inr($totals['shipping'])) ?></dd></div>
       <div class="summary-total"><dt>Total</dt><dd><?= e(format_inr($totals['total'])) ?></dd></div>
     </dl>
+    <?php if ($totals['loyalty_points_to_earn'] > 0): ?>
+      <p class="muted">You'll earn <?= e(number_format($totals['loyalty_points_to_earn'])) ?>
+      loyalty points, credited on delivery.</p>
+    <?php endif; ?>
   </section>
 </div>

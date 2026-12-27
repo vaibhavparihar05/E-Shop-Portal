@@ -32,12 +32,13 @@ clean layered structure (front controller → controllers → repositories/servi
 - **Storefront:** hero + featured products, category browsing, catalog search/filter/sort/pagination, product detail with stock state
 - **Search:** relevance-ranked catalog search (title > brand > category > description, exact-phrase bonus) with typo tolerance (edit distance incl. transpositions, so `iphnoe`/`samsng` still find the product), "Best match" default sort for searches, JSON suggestions endpoint (`/search/suggestions?q=…`) feeding a datalist while typing, session recent-search chips with clear, and "did you mean" corrections on zero results. Ranking runs in PHP (`SearchService`) over a capped candidate set (1,000 products) fetched from MySQL — honest at demo-catalog scale, **not** Elasticsearch/MySQL FULLTEXT; a large catalog would need a real index (roadmap)
 - **Cart:** add/update/remove, quantity clamped to stock, subtotal + GST-included breakdown + free shipping above ₹999 (₹79 below)
+- **Loyalty points:** earn 5 points per ₹100 of the final order total (rounded down), pending while the order is in flight and credited on delivery; redeem in the cart from 10 points, 1 point = ₹1, capped at 20% of the after-coupon subtotal (points never pay for shipping or a whole order). Balance, pending points, next expiry and full ledger history at `/loyalty`; points expire 365 days after credit, redemption consumes earliest-expiring lots first (FIFO), and expiry is computed from the ledger — no cron job and no expiry notifications yet. Cancelling an order refunds its redemption and reverses credited points in the same transaction as the status change; checkout re-checks the balance under lock so the same points cannot be spent twice. Honest limits: no tiers, bonus campaigns, referral points or points on reviews; pre-loyalty orders earn nothing retroactively
 - **Coupons:** config-defined demo codes (`WELCOME10` = 10% off up to ₹500 on ₹499+, `FREESHIP` = free shipping on ₹299+), apply/remove in cart, re-validated at checkout; discount applies before the GST component is reported (it reduces taxable value) and the free-shipping threshold uses the pre-coupon subtotal. Session-stored, one coupon at a time; no per-user redemption tracking yet
 - **Wishlist:** save/remove from product cards and detail pages (works for guests, out-of-stock items included), wishlist page with move-to-cart, header count badge — session-based (max 50 items), so it does not persist across devices/logins; a DB-backed per-account wishlist is the roadmap upgrade
 - **Reviews:** logged-in customers rate products 1–5 stars with headline + body (validated server-side, CSRF, escaped output); average rating + count on product cards and detail pages, paginated review list (5/page, newest first), one review per customer per product (posting again edits yours), delete your own review. No verified-purchase badge or moderation queue yet
 - **Checkout:** login required, address + pincode validation, COD/UPI/Card recorded choice, order confirmation, stock decremented in a transaction
 - **Order tracking:** my-orders shows a placed → confirmed → shipped → delivered timeline (cancelled shown as a terminal step) backed by an `order_status_history` table recorded transactionally at checkout and on every admin status change. Orders from before the history table only have their placed timestamp — later steps show without a time rather than an invented one
-- **Invoice:** printable invoice per order (`/orders/{id}/invoice`, owner or admin only, others get 404) with item lines, discount, taxable value, GST-included component, shipping and total; print stylesheet hides site chrome. The coupon code is not stored on the order, so a coupon discount is derived exactly as subtotal + shipping − total and labelled as such
+- **Invoice:** printable invoice per order (`/orders/{id}/invoice`, owner or admin only, others get 404) with item lines, discount, taxable value, GST-included component, shipping and total; print stylesheet hides site chrome. The coupon code is not stored on the order, so the coupon discount is derived as subtotal + shipping − total minus the stored loyalty discount, and labelled as such
 - **Accounts:** register/login/logout, role-based admin guard
 - **Contact:** query form stored in DB for admin review
 - **Admin:** dashboard stats (revenue, orders, products, users, queries) plus analytics — revenue by day (7/30-day toggle, zero-filled), average order value, cancellation rate, orders by status, top products by units, low-stock alerts (≤5, out-of-stock flagged, edit links), derived coupon-discount total, review average + distribution; product CRUD, order status updates, user list, query list. Aggregation is pure PHP (`AnalyticsService`, unit-tested) over bounded prepared-query row fetches (`AnalyticsRepository`); figures are demo-store order totals, not payment settlement, and coupon discount is derived because the code is not stored on orders
@@ -80,10 +81,13 @@ php database/seed.php
 php -S localhost:8080 -t public
 ```
 
-Existing database from before 2026-12-27? Apply the reviews and order-history
-migrations once:
+Existing database from before 2026-12-27? Apply the reviews, order-history
+and loyalty migrations once:
 `mysql -u root -p eshopdb < database/migrations/2026-12-27_product_reviews.sql`
 `mysql -u root -p eshopdb < database/migrations/2026-12-27_order_status_history.sql`
+`mysql -u root -p eshopdb < database/migrations/2026-12-27_loyalty_points.sql`
+(the loyalty migration's `ALTER TABLE` is run-once; existing orders earn
+no points retroactively)
 (fresh installs get the tables from `schema.sql`; Docker volumes created earlier
 need the migrations too, since MySQL init scripts only run on an empty volume.
 The order-history migration backfills only each existing order's placed step
@@ -118,13 +122,13 @@ passwords. Never use them on a public deployment.
 public/index.php        Front controller + router (session hardening, route table)
 public/assets/          CSS design system + progressive-enhancement JS
 public/sw.js, manifest.webmanifest, offline.html   PWA shell (static-asset cache + offline fallback)
-src/Controllers/        Shop, Auth, Cart, Wishlist, Review, Order, Admin, Api (thin; validation + flow)
+src/Controllers/        Shop, Auth, Cart, Wishlist, Review, Order, Loyalty, Admin, Api (thin; validation + flow)
 src/Repositories/       All SQL lives here — PDO prepared statements only
-src/Services/           Pure logic: CartService (totals/GST/shipping), CouponService, WishlistService, ReviewService, SearchService, AnalyticsService, OrderService, PwaService, ApiService, Validator
+src/Services/           Pure logic: CartService (totals/GST/shipping), CouponService, LoyaltyService, WishlistService, ReviewService, SearchService, AnalyticsService, OrderService, PwaService, ApiService, Validator
 src/Security/Csrf.php   CSRF token generation/validation
 src/Views/              Templates rendered inside a shared layout, escaped with e()
 database/               schema.sql, seed.sql (catalog), seed.php (demo users), migrations/ (existing DBs)
-tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, reviews, order timeline/invoice, search, analytics, PWA caching policy, REST API validation/serializers/rate limits, validation, CSRF, formatting) — 75 tests
+tests/                  PHPUnit unit tests (cart maths, coupons, loyalty points, wishlist, reviews, order timeline/invoice, search, analytics, PWA caching policy, REST API validation/serializers/rate limits, validation, CSRF, formatting) — 86 tests
 ```
 
 ## Security notes
@@ -159,7 +163,8 @@ Dependabot or `automerge`-labelled PRs, and only after required checks pass
 - API write endpoints + per-user token auth if a mobile app needs orders (read-only catalog + API-key admin stats shipped 2026-12-27; customer orders deliberately not exposed yet)
 - Offline catalog/background sync/push (PWA shell shipped 2026-12-27: manifest, service worker, offline page)
 - Email notifications for order status changes (status history now recorded; sending is the remaining piece)
-- Persist coupon code/discount on the order record (invoice currently derives the discount; see Features)
+- Persist coupon code/discount on the order record (invoice currently derives the coupon portion; the loyalty portion is stored — see Features)
+- Loyalty upgrades: tiers, bonus-point campaigns, expiry reminder emails (basic earn/redeem/expire shipped 2026-12-27; expiry is computed from the ledger, no notifications yet)
 - Faceted filters and a real search index (MySQL FULLTEXT or Meilisearch/Elasticsearch) once the catalog outgrows the in-PHP relevance ranking shipped 2026-12-27 (candidate set capped at 1,000)
 
 ## Author

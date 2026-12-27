@@ -3,14 +3,19 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Repositories\LoyaltyRepository;
 use App\Repositories\ProductRepository;
 use App\Security\Csrf;
 use App\Services\CartService;
 use App\Services\CouponService;
+use App\Services\LoyaltyService;
 
 final class CartController
 {
-    public function __construct(private ProductRepository $products) {}
+    public function __construct(
+        private ProductRepository $products,
+        private ?LoyaltyRepository $loyalty = null,
+    ) {}
 
     /** @return array<int, array{product: array, quantity: int, price: float}> keyed by product id */
     public function lines(): array
@@ -33,11 +38,71 @@ final class CartController
         return $lines;
     }
 
-    /** Totals including the session coupon (re-validated every time). */
+    /**
+     * Totals including the session coupon and loyalty redemption,
+     * both re-validated against the live cart/balance every time.
+     */
     public function totals(array $lines): array
     {
         $code = $_SESSION['coupon_code'] ?? null;
-        return CartService::totals($lines, is_string($code) ? $code : null);
+        $user = current_user();
+        $balance = ($user !== null && $this->loyalty !== null)
+            ? $this->loyalty->balanceForUser((int) $user['id'])
+            : 0;
+        return CartService::totals(
+            $lines,
+            is_string($code) ? $code : null,
+            null,
+            (int) ($_SESSION['loyalty_points'] ?? 0),
+            $balance
+        );
+    }
+
+    public function applyLoyalty(): void
+    {
+        Csrf::assertValid($_POST['_csrf'] ?? null);
+        if (current_user() === null) {
+            flash('error', 'Sign in to redeem loyalty points.');
+            redirect('/login');
+        }
+        $lines = $this->lines();
+        if ($lines === []) {
+            flash('error', 'Your cart is empty.');
+            redirect('/cart');
+        }
+        $requested = (int) ($_POST['loyalty_points'] ?? 0);
+        if ($requested <= 0) {
+            flash('error', 'Enter how many points to redeem.');
+            redirect('/cart');
+        }
+        // Validate against the after-coupon subtotal and live balance;
+        // totals() re-checks on every render and at checkout.
+        $totals = $this->totals($lines);
+        $afterCoupon = round($totals['subtotal'] - $totals['coupon_discount'], 2);
+        $result = LoyaltyService::redemption(
+            $requested,
+            $afterCoupon,
+            $totals['loyalty_balance']
+        );
+        if ($result['error'] !== null) {
+            flash('error', $result['error']);
+            redirect('/cart');
+        }
+        $_SESSION['loyalty_points'] = $result['points'];
+        flash(
+            'success',
+            $result['points'] . ' loyalty points applied'
+                . ($result['capped'] ? ' (capped at 20% of the order)' : '') . '.'
+        );
+        redirect('/cart');
+    }
+
+    public function removeLoyalty(): void
+    {
+        Csrf::assertValid($_POST['_csrf'] ?? null);
+        unset($_SESSION['loyalty_points']);
+        flash('success', 'Loyalty points removed.');
+        redirect('/cart');
     }
 
     public function index(): void
@@ -49,6 +114,7 @@ final class CartController
             'totals' => $this->totals($lines),
             'couponCode' => (string) ($_SESSION['coupon_code'] ?? ''),
             'coupons' => CouponService::CATALOG,
+            'loyaltyPoints' => (int) ($_SESSION['loyalty_points'] ?? 0),
         ]);
     }
 

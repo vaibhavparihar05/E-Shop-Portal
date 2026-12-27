@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Services\LoyaltyService;
+use DateTimeImmutable;
+use DomainException;
 use PDO;
 
 final class OrderRepository
@@ -13,15 +16,45 @@ final class OrderRepository
 
     /**
      * Create an order + items in one transaction and decrement stock.
+     * Loyalty redemption is deducted in the same transaction after a
+     * locked balance re-check, so two simultaneous checkouts cannot
+     * spend the same points twice. Earned points stay 'pending' on
+     * the order until delivery credits them (see updateStatus).
+     *
      * @param array<int, array{product_id:int, name:string, price:float, quantity:int}> $items
+     * @throws DomainException when the points balance no longer covers
+     *         the redemption priced into $totals
      */
     public function create(int $userId, array $items, array $totals, string $address, string $pincode, string $paymentMethod): int
     {
+        $pointsRedeemed = (int) ($totals['loyalty_points_redeemed'] ?? 0);
+        $pointsToEarn = (int) ($totals['loyalty_points_to_earn'] ?? 0);
         $this->pdo->beginTransaction();
         try {
+            if ($pointsRedeemed > 0) {
+                $lock = $this->pdo->prepare(
+                    'SELECT * FROM loyalty_transactions
+                     WHERE user_id = :user_id ORDER BY created_at ASC, id ASC
+                     FOR UPDATE'
+                );
+                $lock->execute(['user_id' => $userId]);
+                $balance = LoyaltyService::summarize($lock->fetchAll())['balance'];
+                $afterCoupon = round(
+                    (float) $totals['subtotal'] - (float) ($totals['coupon_discount'] ?? 0),
+                    2
+                );
+                $check = LoyaltyService::redemption($pointsRedeemed, $afterCoupon, $balance);
+                if ($check['error'] !== null || $check['points'] !== $pointsRedeemed) {
+                    throw new DomainException(
+                        'Your loyalty points balance changed — please review your cart.'
+                    );
+                }
+            }
             $stmt = $this->pdo->prepare(
-                'INSERT INTO orders (user_id, subtotal, shipping, total, address, pincode, payment_method, status)
-                 VALUES (:user_id, :subtotal, :shipping, :total, :address, :pincode, :payment_method, :status)'
+                'INSERT INTO orders (user_id, subtotal, shipping, total, address, pincode, payment_method, status,
+                                     loyalty_points_earned, loyalty_points_redeemed, loyalty_discount, loyalty_state)
+                 VALUES (:user_id, :subtotal, :shipping, :total, :address, :pincode, :payment_method, :status,
+                         :loyalty_earned, :loyalty_redeemed, :loyalty_discount, :loyalty_state)'
             );
             $stmt->execute([
                 'user_id' => $userId,
@@ -32,9 +65,23 @@ final class OrderRepository
                 'pincode' => $pincode,
                 'payment_method' => $paymentMethod,
                 'status' => 'placed',
+                'loyalty_earned' => $pointsToEarn,
+                'loyalty_redeemed' => $pointsRedeemed,
+                'loyalty_discount' => (float) ($totals['loyalty_discount'] ?? 0),
+                'loyalty_state' => ($pointsToEarn > 0 || $pointsRedeemed > 0) ? 'pending' : 'none',
             ]);
             $orderId = (int) $this->pdo->lastInsertId();
             $this->recordStatus($orderId, 'placed');
+            if ($pointsRedeemed > 0) {
+                $this->recordLoyalty(
+                    $userId,
+                    $orderId,
+                    'redeem',
+                    -$pointsRedeemed,
+                    'Redeemed at checkout',
+                    null
+                );
+            }
 
             $itemStmt = $this->pdo->prepare(
                 'INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity)
@@ -137,6 +184,14 @@ final class OrderRepository
      * Update an order's status and record the change in
      * order_status_history (same transaction). Re-setting the current
      * status records nothing, so the timeline never gains duplicates.
+     *
+     * Loyalty follows the same transaction via loyalty_state:
+     * pending -> delivered credits the earned points (365-day expiry);
+     * pending/earned -> cancelled refunds any redemption and reverses
+     * credited points; earned -> back in flight reverses the credit
+     * until delivery again; cancelled -> resurrected re-applies the
+     * redemption (and re-credits on delivery). Legacy orders in state
+     * 'none' never gain retroactive points.
      */
     public function updateStatus(int $id, string $status): void
     {
@@ -145,19 +200,114 @@ final class OrderRepository
         }
         $this->pdo->beginTransaction();
         try {
-            $stmt = $this->pdo->prepare('SELECT status FROM orders WHERE id = :id FOR UPDATE');
+            $stmt = $this->pdo->prepare('SELECT * FROM orders WHERE id = :id FOR UPDATE');
             $stmt->execute(['id' => $id]);
-            $current = $stmt->fetchColumn();
-            if ($current !== false && $current !== $status) {
+            $order = $stmt->fetch();
+            if ($order !== false && $order['status'] !== $status) {
                 $update = $this->pdo->prepare('UPDATE orders SET status = :status WHERE id = :id');
                 $update->execute(['status' => $status, 'id' => $id]);
                 $this->recordStatus($id, $status);
+                $this->applyLoyaltyTransition($order, $status);
             }
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
             throw $e;
         }
+    }
+
+    /** Loyalty ledger moves for a status change; caller holds the transaction. */
+    private function applyLoyaltyTransition(array $order, string $newStatus): void
+    {
+        $state = (string) ($order['loyalty_state'] ?? 'none');
+        if ($state === 'none') {
+            return;
+        }
+        $userId = (int) $order['user_id'];
+        $orderId = (int) $order['id'];
+        $earned = (int) $order['loyalty_points_earned'];
+        $redeemed = (int) $order['loyalty_points_redeemed'];
+        $now = new DateTimeImmutable('now');
+        $newState = $state;
+
+        if ($state === 'pending' && $newStatus === 'delivered') {
+            if ($earned > 0) {
+                $this->recordLoyalty($userId, $orderId, 'earn', $earned,
+                    'Earned on delivered order', LoyaltyService::expiryFor($now));
+            }
+            $newState = 'earned';
+        } elseif ($state === 'pending' && $newStatus === 'cancelled') {
+            if ($redeemed > 0) {
+                $this->recordLoyalty($userId, $orderId, 'redeem_refund', $redeemed,
+                    'Redemption refunded — order cancelled', LoyaltyService::expiryFor($now));
+            }
+            $newState = 'cancelled';
+        } elseif ($state === 'earned' && $newStatus === 'cancelled') {
+            if ($earned > 0) {
+                $this->recordLoyalty($userId, $orderId, 'earn_reversal', -$earned,
+                    'Earned points reversed — order cancelled', null);
+            }
+            if ($redeemed > 0) {
+                $this->recordLoyalty($userId, $orderId, 'redeem_refund', $redeemed,
+                    'Redemption refunded — order cancelled', LoyaltyService::expiryFor($now));
+            }
+            $newState = 'cancelled';
+        } elseif ($state === 'earned') {
+            // Delivered -> back in flight: un-credit until delivered again.
+            if ($earned > 0) {
+                $this->recordLoyalty($userId, $orderId, 'earn_reversal', -$earned,
+                    'Earned points reversed — order no longer delivered', null);
+            }
+            $newState = 'pending';
+        } elseif ($state === 'cancelled' && $newStatus !== 'cancelled') {
+            // Resurrected order: the discount is live again, so the
+            // redemption is re-applied (balance may go negative if the
+            // refund was already spent — carried honestly, see
+            // LoyaltyService). Delivery re-credits the earned points.
+            if ($redeemed > 0) {
+                $this->recordLoyalty($userId, $orderId, 'redeem', -$redeemed,
+                    'Redemption re-applied — order restored', null);
+            }
+            if ($newStatus === 'delivered') {
+                if ($earned > 0) {
+                    $this->recordLoyalty($userId, $orderId, 'earn', $earned,
+                        'Earned on delivered order', LoyaltyService::expiryFor($now));
+                }
+                $newState = 'earned';
+            } else {
+                $newState = 'pending';
+            }
+        }
+
+        if ($newState !== $state) {
+            $stmt = $this->pdo->prepare(
+                'UPDATE orders SET loyalty_state = :state WHERE id = :id'
+            );
+            $stmt->execute(['state' => $newState, 'id' => $orderId]);
+        }
+    }
+
+    private function recordLoyalty(
+        int $userId,
+        int $orderId,
+        string $type,
+        int $points,
+        string $description,
+        ?string $expiresAt
+    ): void {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO loyalty_transactions
+                (user_id, order_id, type, points, description, expires_at)
+             VALUES (:user_id, :order_id, :type, :points, :description, :expires_at)'
+        );
+        $stmt->execute([
+            'user_id' => $userId,
+            'order_id' => $orderId,
+            'type' => $type,
+            'points' => $points,
+            'description' => $description,
+            'expires_at' => $expiresAt,
+        ]);
     }
 
     private function recordStatus(int $orderId, string $status): void

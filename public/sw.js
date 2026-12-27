@@ -19,7 +19,7 @@ var PRECACHE_URLS = [
 ];
 var NETWORK_ONLY_PREFIXES = [
   '/login', '/register', '/logout', '/admin', '/cart',
-  '/checkout', '/orders', '/wishlist', '/search/suggestions', '/api'
+  '/checkout', '/orders', '/wishlist', '/loyalty', '/search/suggestions', '/api'
 ];
 
 function isNetworkOnly(pathname) {
