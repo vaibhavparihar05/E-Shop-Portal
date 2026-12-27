@@ -110,3 +110,8 @@ fieldset{border:1px solid var(--border);border-radius:12px;display:grid;gap:8px}
 .wishlist-form{margin-top:8px}
 .wishlist-btn.is-saved{color:var(--danger);border-color:var(--danger);font-weight:750}
 .product-detail .wishlist-form{max-width:260px;margin-top:12px}
+.coupon-form{display:flex;gap:10px;margin:10px 0}
+.coupon-form input{flex:1;text-transform:uppercase}
+.coupon-applied{color:var(--success);font-weight:650;margin:10px 0 4px}
+.coupon-hint{font-size:.9rem}
+.discount-row{color:var(--success);font-weight:700}

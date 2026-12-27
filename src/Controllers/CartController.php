@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Repositories\ProductRepository;
 use App\Security\Csrf;
 use App\Services\CartService;
+use App\Services\CouponService;
 
 final class CartController
 {
@@ -32,14 +33,50 @@ final class CartController
         return $lines;
     }
 
+    /** Totals including the session coupon (re-validated every time). */
+    public function totals(array $lines): array
+    {
+        $code = $_SESSION['coupon_code'] ?? null;
+        return CartService::totals($lines, is_string($code) ? $code : null);
+    }
+
     public function index(): void
     {
         $lines = $this->lines();
         view('cart', [
             'title' => 'Your cart — E-Shop Portal',
             'lines' => $lines,
-            'totals' => CartService::totals($lines),
+            'totals' => $this->totals($lines),
+            'couponCode' => (string) ($_SESSION['coupon_code'] ?? ''),
+            'coupons' => CouponService::CATALOG,
         ]);
+    }
+
+    public function applyCoupon(): void
+    {
+        Csrf::assertValid($_POST['_csrf'] ?? null);
+        $lines = $this->lines();
+        if ($lines === []) {
+            flash('error', 'Your cart is empty.');
+            redirect('/cart');
+        }
+        $subtotal = CartService::totals($lines)['subtotal'];
+        $result = CouponService::validate((string) ($_POST['coupon_code'] ?? ''), $subtotal);
+        if (!$result['ok']) {
+            flash('error', (string) $result['error']);
+            redirect('/cart');
+        }
+        $_SESSION['coupon_code'] = $result['code'];
+        flash('success', 'Coupon ' . $result['code'] . ' applied.');
+        redirect('/cart');
+    }
+
+    public function removeCoupon(): void
+    {
+        Csrf::assertValid($_POST['_csrf'] ?? null);
+        unset($_SESSION['coupon_code']);
+        flash('success', 'Coupon removed.');
+        redirect('/cart');
     }
 
     public function add(): void

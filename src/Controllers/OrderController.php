@@ -5,7 +5,6 @@ namespace App\Controllers;
 
 use App\Repositories\OrderRepository;
 use App\Security\Csrf;
-use App\Services\CartService;
 use App\Services\Validator;
 
 final class OrderController
@@ -26,7 +25,7 @@ final class OrderController
         view('checkout', [
             'title' => 'Checkout — E-Shop Portal',
             'lines' => $lines,
-            'totals' => CartService::totals($lines),
+            'totals' => $this->cart->totals($lines),
             'errors' => [],
         ]);
     }
@@ -40,12 +39,19 @@ final class OrderController
             flash('error', 'Your cart is empty.');
             redirect('/catalog');
         }
+        $totals = $this->cart->totals($lines);
+        if ($totals['coupon_error'] !== null) {
+            // Cart changed after the coupon was applied — never charge a
+            // different price than the customer last saw.
+            flash('error', 'Your coupon no longer applies: ' . $totals['coupon_error']);
+            redirect('/cart');
+        }
         $errors = Validator::checkout($_POST);
         if ($errors !== []) {
             view('checkout', [
                 'title' => 'Checkout — E-Shop Portal',
                 'lines' => $lines,
-                'totals' => CartService::totals($lines),
+                'totals' => $this->cart->totals($lines),
                 'errors' => $errors,
             ]);
             return;
@@ -64,12 +70,13 @@ final class OrderController
         $orderId = $this->orders->create(
             (int) current_user()['id'],
             $items,
-            CartService::totals($lines),
+            $totals,
             trim((string) $_POST['address']),
             trim((string) $_POST['pincode']),
             (string) $_POST['payment_method']
         );
         $_SESSION['cart'] = [];
+        unset($_SESSION['coupon_code']);
         view('confirmation', ['title' => 'Order placed — E-Shop Portal', 'orderId' => $orderId]);
     }
 

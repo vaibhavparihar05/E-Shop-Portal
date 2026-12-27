@@ -29,6 +29,14 @@
     </ul>
     <dl>
       <div><dt>Subtotal</dt><dd><?= e(format_inr($totals['subtotal'])) ?></dd></div>
+      <?php if ($totals['discount'] > 0): ?>
+        <div class="discount-row"><dt>Coupon <?= e($totals['coupon_code']) ?></dt><dd>−<?= e(format_inr($totals['discount'])) ?></dd></div>
+      <?php elseif ($totals['coupon_code'] !== null): ?>
+        <div class="discount-row"><dt>Coupon <?= e($totals['coupon_code']) ?></dt><dd>Applied</dd></div>
+      <?php endif; ?>
+      <?php if ($totals['coupon_error'] !== null): ?>
+        <div><dt>Coupon</dt><dd class="field-error"><?= e($totals['coupon_error']) ?> <a href="/cart">Fix in cart</a></dd></div>
+      <?php endif; ?>
       <div><dt>GST included</dt><dd><?= e(format_inr($totals['gst_included'])) ?></dd></div>
       <div><dt>Shipping</dt><dd><?= $totals['shipping'] === 0.0 ? 'Free' : e(format_inr($totals['shipping'])) ?></dd></div>
       <div class="summary-total"><dt>Total</dt><dd><?= e(format_inr($totals['total'])) ?></dd></div>

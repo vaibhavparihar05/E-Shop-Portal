@@ -1,4 +1,4 @@
-<?php /** @var array $lines @var array $totals */ ?>
+<?php /** @var array $lines @var array $totals @var string $couponCode @var array $coupons */ ?>
 <h1>Your cart</h1>
 <?php if ($lines === []): ?>
   <div class="empty-state"><h2>Your cart is empty</h2><p>Add something from the catalog.</p><a class="btn btn-primary" href="/catalog">Browse catalog</a></div>
@@ -31,8 +31,33 @@
   <?php endforeach; ?>
   <section class="summary card">
     <h2>Summary</h2>
+    <?php if ($totals['coupon_code'] !== null): ?>
+      <p class="coupon-applied">Coupon <strong><?= e($totals['coupon_code']) ?></strong> applied
+        — <?= e($coupons[$totals['coupon_code']]['description'] ?? '') ?></p>
+      <form method="post" action="/cart/coupon/remove" class="inline-form">
+        <?= csrf_field() ?><button class="btn btn-ghost" type="submit">Remove coupon</button>
+      </form>
+    <?php else: ?>
+      <form method="post" action="/cart/coupon" class="coupon-form">
+        <?= csrf_field() ?>
+        <label class="sr-only" for="coupon-code">Coupon code</label>
+        <input id="coupon-code" name="coupon_code" value="<?= e($couponCode) ?>"
+               placeholder="Coupon code" autocomplete="off" maxlength="32">
+        <button class="btn" type="submit">Apply</button>
+      </form>
+      <?php if ($totals['coupon_error'] !== null): ?>
+        <p class="field-error"><?= e($totals['coupon_error']) ?></p>
+      <?php endif; ?>
+      <p class="muted coupon-hint">Demo coupons:
+        <?php foreach ($coupons as $code => $coupon): ?>
+          <code><?= e($code) ?></code> (<?= e($coupon['description']) ?>)<?php endforeach; ?>
+      </p>
+    <?php endif; ?>
     <dl>
       <div><dt>Subtotal</dt><dd><?= e(format_inr($totals['subtotal'])) ?></dd></div>
+      <?php if ($totals['discount'] > 0): ?>
+        <div class="discount-row"><dt>Coupon discount</dt><dd>−<?= e(format_inr($totals['discount'])) ?></dd></div>
+      <?php endif; ?>
       <div><dt>GST included (18%)</dt><dd><?= e(format_inr($totals['gst_included'])) ?></dd></div>
       <div><dt>Shipping</dt><dd><?= $totals['shipping'] === 0.0 ? 'Free' : e(format_inr($totals['shipping'])) ?></dd></div>
       <div class="summary-total"><dt>Total</dt><dd><?= e(format_inr($totals['total'])) ?></dd></div>

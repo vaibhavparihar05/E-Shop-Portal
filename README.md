@@ -31,6 +31,7 @@ clean layered structure (front controller → controllers → repositories/servi
 
 - **Storefront:** hero + featured products, category browsing, catalog search/filter/sort/pagination, product detail with stock state
 - **Cart:** add/update/remove, quantity clamped to stock, subtotal + GST-included breakdown + free shipping above ₹999 (₹79 below)
+- **Coupons:** config-defined demo codes (`WELCOME10` = 10% off up to ₹500 on ₹499+, `FREESHIP` = free shipping on ₹299+), apply/remove in cart, re-validated at checkout; discount applies before the GST component is reported (it reduces taxable value) and the free-shipping threshold uses the pre-coupon subtotal. Session-stored, one coupon at a time; no per-user redemption tracking yet
 - **Wishlist:** save/remove from product cards and detail pages (works for guests, out-of-stock items included), wishlist page with move-to-cart, header count badge — session-based (max 50 items), so it does not persist across devices/logins; a DB-backed per-account wishlist is the roadmap upgrade
 - **Checkout:** login required, address + pincode validation, COD/UPI/Card recorded choice, order confirmation, stock decremented in a transaction
 - **Accounts:** register/login/logout, role-based admin guard
@@ -101,11 +102,11 @@ public/index.php        Front controller + router (session hardening, route tabl
 public/assets/          CSS design system + progressive-enhancement JS
 src/Controllers/        Shop, Auth, Cart, Wishlist, Order, Admin (thin; validation + flow)
 src/Repositories/       All SQL lives here — PDO prepared statements only
-src/Services/           Pure logic: CartService (totals/GST/shipping), WishlistService, Validator
+src/Services/           Pure logic: CartService (totals/GST/shipping), CouponService, WishlistService, Validator
 src/Security/Csrf.php   CSRF token generation/validation
 src/Views/              Templates rendered inside a shared layout, escaped with e()
 database/               schema.sql, seed.sql (catalog), seed.php (demo users)
-tests/                  PHPUnit unit tests (cart maths, wishlist, validation, CSRF, formatting)
+tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, validation, CSRF, formatting)
 ```
 
 ## Security notes
@@ -132,7 +133,8 @@ Dependabot or `automerge`-labelled PRs, and only after required checks pass
 ## Roadmap
 
 - Real payment gateway integration (Razorpay/Stripe) with webhook verification
-- DB-backed per-account wishlist (session wishlist shipped 2026-12-27), product reviews/ratings, coupons
+- DB-backed per-account wishlist (session wishlist shipped 2026-12-27), product reviews/ratings
+- DB-backed coupons with per-user redemption limits (config-defined coupons shipped 2026-12-27; coupon code/discount are not yet persisted on the order record — the stored total is correct)
 - Product image uploads with validation + object storage
 - REST API + mobile-friendly PWA shell
 - Email notifications for order status changes
