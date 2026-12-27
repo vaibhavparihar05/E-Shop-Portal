@@ -169,6 +169,9 @@ final class SearchService
         $candidates = []; // corrected query => total edit distance
         foreach ($tokens as $i => $token) {
             foreach (array_keys($vocabulary) as $word) {
+                // PHP turns numeric-string keys ("15", "55") into ints;
+                // cast back so the strict-typed helpers always get strings.
+                $word = (string) $word;
                 if ($word === $token || !self::withinTypoTolerance($token, $word)) {
                     continue;
                 }
@@ -182,7 +185,10 @@ final class SearchService
             }
         }
         asort($candidates);
-        return array_slice(array_keys($candidates), 0, max(0, $limit));
+        // A purely numeric corrected query ("2024") is an int array key;
+        // cast back so callers always receive string[] as documented.
+        $labels = array_map(static fn($label): string => (string) $label, array_keys($candidates));
+        return array_slice($labels, 0, max(0, $limit));
     }
 
     /**

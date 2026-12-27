@@ -2,6 +2,62 @@
 
 All notable changes to E-Shop Portal v2. Dates are IST.
 
+## 2026-12-27 — CI fix: numeric search tokens stay strings
+
+- `SearchService::closestQueries` cast vocabulary words back to
+  string before the strict-typed typo helpers: PHP silently turns
+  numeric-string array keys (`"15"`, `"55"` from product names) into
+  ints, which crashed `withinTypoTolerance(string $word)` with a
+  `TypeError` in CI. A purely numeric corrected query is likewise
+  cast back so the documented `string[]` return holds.
+- Regression assertions added to the existing closest-queries test
+  (`iphnoe 15` → `iphone 15`; exact numeric `55` → no correction),
+  so the suite stays at 67 tests; the PWA increment is kept as-is.
+  PHP is not available in the authoring sandbox, so lint/tests run
+  in GitHub CI. Commit/CI recorded after push.
+
+## 2026-12-27 — PWA shell and performance
+
+- Installable PWA: `public/manifest.webmanifest` (standalone display,
+  theme/background colours, catalog/cart/orders shortcuts, SVG icons
+  including a maskable variant), theme-color + manifest/icon links in
+  the layout, and an "Install app" button that appears only when the
+  browser fires `beforeinstallprompt` (hidden after install).
+- Service worker `public/sw.js`: precaches only the offline page,
+  manifest, CSS, JS and icon; runtime-caches only `/assets/*` GETs.
+  Page navigations are network-first and HTML is never stored (pages
+  carry session state — cart counts, flash messages, account data);
+  non-GET requests and login/register/logout/admin/cart/checkout/
+  orders/wishlist/suggestions paths are never intercepted; offline
+  navigations fall back to `public/offline.html`. Old caches are
+  deleted on activate. The policy lives in pure, unit-tested
+  `PwaService` and is mirrored in `sw.js` (update both together).
+- Performance: versioned asset URLs via `asset_url()` (`?v=<mtime>`)
+  so CSS/JS can be cached immutably (`.htaccess` cache headers;
+  `sw.js` itself is `no-cache`, manifest cached 1 hour),
+  `content-visibility: auto` on product cards, and JS that marks any
+  images `loading=lazy`/`decoding=async` (product media is CSS
+  gradients today, so this covers future uploaded images).
+  Online/offline toasts in the progressive-enhancement JS.
+- 4 new DB-free PHPUnit tests (67 total): precache list contains only
+  static/offline URLs, only static GETs are cacheable, account and
+  checkout paths are network-only (including prefix lookalikes like
+  `/cartoon`), versioned-URL building with unsafe-character stripping.
+  `sw.js`/`app.js` syntax-checked with `node --check`, manifest
+  validated as JSON, policy logic mirrored in Python; PHP is not
+  available in the authoring sandbox, so lint/tests run in GitHub
+  CI. Commit/CI recorded after push.
+- Honest limits: no offline catalog or cart — prices, stock and
+  session data are deliberately never cached, so offline use is the
+  fallback page only; no background sync or push notifications; SVG
+  icons only (some browsers prefer PNG 192/512 for install prompts);
+  service workers require HTTPS or localhost; cache headers in
+  `.htaccess` apply to Apache (the Docker image), other servers need
+  equivalent config.
+- Why: the roadmap's "mobile-friendly PWA shell" — installability
+  and instant repeat-visit asset loads, without ever risking stale
+  prices or cached account pages.
+
 ## 2026-12-27 — Admin analytics dashboard
 
 - Admin dashboard gained an analytics section (`/admin?range=7|30`):

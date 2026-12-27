@@ -6,7 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title ?? 'E-Shop Portal') ?></title>
 <meta name="description" content="E-Shop Portal v2 — modern PHP/MySQL e-commerce by Vaibhav Parihar">
-<link rel="stylesheet" href="/assets/css/app.css">
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/icons/icon.svg">
+<link rel="stylesheet" href="<?= e(asset_url('/assets/css/app.css')) ?>">
 </head>
 <body>
 <header class="site-header">
@@ -40,9 +44,10 @@
 </main>
 <footer class="site-footer">
   <p>E-Shop Portal v2 — built by <a href="https://github.com/vaibhavparihar05">Vaibhav Parihar</a>.
-  Capstone origin: E&amp;ICT Academy, IIT Kanpur. Demo store — no real payments are processed.</p>
+  Capstone origin: E&amp;ICT Academy, IIT Kanpur. Demo store — no real payments are processed.
+  <button class="btn btn-ghost" type="button" data-install-app hidden>Install app</button></p>
 </footer>
 <div class="toast" data-toast hidden></div>
-<script src="/assets/js/app.js" defer></script>
+<script src="<?= e(asset_url('/assets/js/app.js')) ?>" defer></script>
 </body>
 </html>

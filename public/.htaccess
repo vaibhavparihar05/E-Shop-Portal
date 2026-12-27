@@ -2,3 +2,19 @@ RewriteEngine On
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [QSA,L]
+
+# Static assets are versioned (?v=<mtime> via asset_url()), so they can
+# be cached hard; the service worker itself must never be cached or
+# updates would be delayed.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|svg|png|jpg|jpeg|webp|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <Files "sw.js">
+    Header set Cache-Control "no-cache"
+  </Files>
+  <Files "manifest.webmanifest">
+    Header set Cache-Control "public, max-age=3600"
+    Header set Content-Type "application/manifest+json"
+  </Files>
+</IfModule>

@@ -106,6 +106,12 @@ final class SearchServiceTest extends TestCase
         $closest = SearchService::closestQueries($this->catalog(), 'samsng galaxy');
         self::assertContains('samsung galaxy', $closest);
 
+        // Regression: numeric catalog tokens ("15", "55") become int array
+        // keys in PHP and must not reach the strict-typed typo helpers.
+        $closest = SearchService::closestQueries($this->catalog(), 'iphnoe 15');
+        self::assertContains('iphone 15', $closest);
+        self::assertSame([], SearchService::closestQueries($this->catalog(), '55'));
+
         self::assertSame([], SearchService::closestQueries($this->catalog(), ''));
     }
 

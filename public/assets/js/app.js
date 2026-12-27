@@ -62,4 +62,52 @@
       }, 250);
     });
   }
+  // Lazy images: product media is CSS gradients today (no <img> tags),
+  // but any image added later (uploads roadmap) should not block first
+  // paint. Respect an explicit loading="eager" opt-out.
+  document.querySelectorAll('img:not([loading])').forEach(function (img) {
+    img.loading = 'lazy';
+    img.decoding = 'async';
+  });
+
+  // PWA: register the service worker (static assets + offline page
+  // only; see public/sw.js) and surface the install prompt when the
+  // browser offers it. Both are progressive enhancement.
+  if ('serviceWorker' in navigator &&
+      (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js').catch(function () {
+        /* offline support is an enhancement only */
+      });
+    });
+  }
+
+  var installButton = document.querySelector('[data-install-app]');
+  var deferredInstall = null;
+  window.addEventListener('beforeinstallprompt', function (event) {
+    event.preventDefault();
+    deferredInstall = event;
+    if (installButton) installButton.hidden = false;
+  });
+  if (installButton) {
+    installButton.addEventListener('click', function () {
+      if (!deferredInstall) return;
+      deferredInstall.prompt();
+      deferredInstall.userChoice.then(function () {
+        deferredInstall = null;
+        installButton.hidden = true;
+      });
+    });
+  }
+  window.addEventListener('appinstalled', function () {
+    deferredInstall = null;
+    if (installButton) installButton.hidden = true;
+    showToast('E-Shop Portal installed');
+  });
+  window.addEventListener('offline', function () {
+    showToast('You are offline — live prices and cart need a connection');
+  });
+  window.addEventListener('online', function () {
+    showToast('Back online');
+  });
 })();

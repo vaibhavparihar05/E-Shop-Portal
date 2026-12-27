@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Security\Csrf;
+use App\Services\PwaService;
 use App\Services\ReviewService;
 use App\Services\WishlistService;
 
@@ -89,4 +90,13 @@ function view(string $template, array $data = []): void
     require $viewFile;
     $content = (string) ob_get_clean();
     require __DIR__ . '/Views/layout.php';
+}
+
+/** Versioned static-asset URL (file mtime), so browsers/CDNs can cache
+ *  assets aggressively and still pick up changes immediately. */
+function asset_url(string $path): string
+{
+    $file = dirname(__DIR__) . '/public' . $path;
+    $version = is_file($file) ? (string) filemtime($file) : '';
+    return PwaService::versionedUrl($path, $version);
 }

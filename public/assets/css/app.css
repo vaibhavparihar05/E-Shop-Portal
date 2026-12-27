@@ -157,3 +157,7 @@ fieldset{border:1px solid var(--border);border-radius:12px;display:grid;gap:8px}
 .link-button{background:none;border:0;padding:4px;color:var(--muted);font:inherit;cursor:pointer;text-decoration:underline}
 
 .bar{display:block;height:12px;min-width:0;background:var(--primary,#4f46e5);border-radius:6px}
+
+/* Performance: skip off-screen card rendering until near the viewport. */
+.product-card{content-visibility:auto;contain-intrinsic-size:auto 420px}
+img{max-width:100%;height:auto}

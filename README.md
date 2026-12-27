@@ -42,6 +42,7 @@ clean layered structure (front controller → controllers → repositories/servi
 - **Contact:** query form stored in DB for admin review
 - **Admin:** dashboard stats (revenue, orders, products, users, queries) plus analytics — revenue by day (7/30-day toggle, zero-filled), average order value, cancellation rate, orders by status, top products by units, low-stock alerts (≤5, out-of-stock flagged, edit links), derived coupon-discount total, review average + distribution; product CRUD, order status updates, user list, query list. Aggregation is pure PHP (`AnalyticsService`, unit-tested) over bounded prepared-query row fetches (`AnalyticsRepository`); figures are demo-store order totals, not payment settlement, and coupon discount is derived because the code is not stored on orders
 - **UX:** responsive layout, mobile nav, toast + debounced search suggestions (progressive enhancement — core flows work without JS), accessible labels and focus states
+- **PWA + performance:** installable web app manifest (standalone display, shortcuts to catalog/cart/orders, SVG icons incl. maskable), service worker (`/sw.js`) caching **only** static assets + an offline fallback page — HTML pages are network-first and never stored (they carry session state), non-GET and account/cart/checkout/admin paths are never intercepted, offline navigations show `/offline.html`; install button appears when the browser offers `beforeinstallprompt`, online/offline toasts; versioned asset URLs (`asset_url()`, `?v=<mtime>`) with immutable cache headers (`.htaccess`, `sw.js` itself `no-cache`), `content-visibility` on product cards, lazy/async decoding applied to any images. Caching policy is pure PHP (`PwaService`, unit-tested) mirrored in `sw.js`. Honest limits: no offline catalog/cart (prices, stock and session data are deliberately never cached), no background sync or push notifications, SVG icons only (some browsers prefer PNG 192/512 for install prompts), service workers require HTTPS or localhost
 
 ## Screenshots
 
@@ -114,13 +115,14 @@ passwords. Never use them on a public deployment.
 ```
 public/index.php        Front controller + router (session hardening, route table)
 public/assets/          CSS design system + progressive-enhancement JS
+public/sw.js, manifest.webmanifest, offline.html   PWA shell (static-asset cache + offline fallback)
 src/Controllers/        Shop, Auth, Cart, Wishlist, Review, Order, Admin (thin; validation + flow)
 src/Repositories/       All SQL lives here — PDO prepared statements only
-src/Services/           Pure logic: CartService (totals/GST/shipping), CouponService, WishlistService, ReviewService, Validator
+src/Services/           Pure logic: CartService (totals/GST/shipping), CouponService, WishlistService, ReviewService, SearchService, AnalyticsService, OrderService, PwaService, Validator
 src/Security/Csrf.php   CSRF token generation/validation
 src/Views/              Templates rendered inside a shared layout, escaped with e()
 database/               schema.sql, seed.sql (catalog), seed.php (demo users), migrations/ (existing DBs)
-tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, reviews, order timeline/invoice, search, analytics, validation, CSRF, formatting) — 63 tests
+tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, reviews, order timeline/invoice, search, analytics, PWA caching policy, validation, CSRF, formatting) — 67 tests
 ```
 
 ## Security notes
@@ -151,7 +153,7 @@ Dependabot or `automerge`-labelled PRs, and only after required checks pass
 - Review upgrades: verified-purchase badge, moderation queue, helpful votes (basic reviews shipped 2026-12-27)
 - DB-backed coupons with per-user redemption limits (config-defined coupons shipped 2026-12-27; coupon code/discount are not yet persisted on the order record — the stored total is correct)
 - Product image uploads with validation + object storage
-- REST API + mobile-friendly PWA shell
+- REST API (PWA shell shipped 2026-12-27: manifest, service worker, offline page; offline catalog/background sync/push remain future work)
 - Email notifications for order status changes (status history now recorded; sending is the remaining piece)
 - Persist coupon code/discount on the order record (invoice currently derives the discount; see Features)
 - Faceted filters and a real search index (MySQL FULLTEXT or Meilisearch/Elasticsearch) once the catalog outgrows the in-PHP relevance ranking shipped 2026-12-27 (candidate set capped at 1,000)
