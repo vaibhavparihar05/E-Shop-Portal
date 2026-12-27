@@ -30,6 +30,7 @@ clean layered structure (front controller → controllers → repositories/servi
 ## Features (implemented)
 
 - **Storefront:** hero + featured products, category browsing, catalog search/filter/sort/pagination, product detail with stock state
+- **Search:** relevance-ranked catalog search (title > brand > category > description, exact-phrase bonus) with typo tolerance (edit distance incl. transpositions, so `iphnoe`/`samsng` still find the product), "Best match" default sort for searches, JSON suggestions endpoint (`/search/suggestions?q=…`) feeding a datalist while typing, session recent-search chips with clear, and "did you mean" corrections on zero results. Ranking runs in PHP (`SearchService`) over a capped candidate set (1,000 products) fetched from MySQL — honest at demo-catalog scale, **not** Elasticsearch/MySQL FULLTEXT; a large catalog would need a real index (roadmap)
 - **Cart:** add/update/remove, quantity clamped to stock, subtotal + GST-included breakdown + free shipping above ₹999 (₹79 below)
 - **Coupons:** config-defined demo codes (`WELCOME10` = 10% off up to ₹500 on ₹499+, `FREESHIP` = free shipping on ₹299+), apply/remove in cart, re-validated at checkout; discount applies before the GST component is reported (it reduces taxable value) and the free-shipping threshold uses the pre-coupon subtotal. Session-stored, one coupon at a time; no per-user redemption tracking yet
 - **Wishlist:** save/remove from product cards and detail pages (works for guests, out-of-stock items included), wishlist page with move-to-cart, header count badge — session-based (max 50 items), so it does not persist across devices/logins; a DB-backed per-account wishlist is the roadmap upgrade
@@ -40,7 +41,7 @@ clean layered structure (front controller → controllers → repositories/servi
 - **Accounts:** register/login/logout, role-based admin guard
 - **Contact:** query form stored in DB for admin review
 - **Admin:** dashboard stats (revenue, orders, products, users, queries), product CRUD, order status updates, user list, query list
-- **UX:** responsive layout, mobile nav, toast + debounced search (progressive enhancement — core flows work without JS), accessible labels and focus states
+- **UX:** responsive layout, mobile nav, toast + debounced search suggestions (progressive enhancement — core flows work without JS), accessible labels and focus states
 
 ## Screenshots
 
@@ -153,7 +154,7 @@ Dependabot or `automerge`-labelled PRs, and only after required checks pass
 - REST API + mobile-friendly PWA shell
 - Email notifications for order status changes (status history now recorded; sending is the remaining piece)
 - Persist coupon code/discount on the order record (invoice currently derives the discount; see Features)
-- Full-text search and faceted filters
+- Faceted filters and a real search index (MySQL FULLTEXT or Meilisearch/Elasticsearch) once the catalog outgrows the in-PHP relevance ranking shipped 2026-12-27 (candidate set capped at 1,000)
 
 ## Author
 

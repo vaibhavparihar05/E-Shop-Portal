@@ -75,6 +75,33 @@ final class ProductRepository
         return ['items' => $stmt->fetchAll(), 'total' => $total];
     }
 
+    /**
+     * Candidate set for relevance search: every product in the optional
+     * category, capped. Ranking/typo tolerance happens in SearchService
+     * (PHP) over this set — honest at demo-catalog scale, and the cap is
+     * the documented limit before a real search index is needed.
+     */
+    public function candidates(?int $categoryId, int $limit = 1000): array
+    {
+        $where = '';
+        $params = [];
+        if ($categoryId !== null && $categoryId > 0) {
+            $where = ' WHERE p.category_id = :category_id';
+            $params['category_id'] = $categoryId;
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT p.*, c.name AS category_name' . self::REVIEW_SELECT . ' FROM products p
+             JOIN categories c ON c.id = p.category_id' . self::REVIEW_JOIN . $where . '
+             ORDER BY p.is_featured DESC, p.id DESC LIMIT :limit'
+        );
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value, PDO::PARAM_INT);
+        }
+        $stmt->bindValue('limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
     public function find(int $id): ?array
     {
         $stmt = $this->pdo->prepare(

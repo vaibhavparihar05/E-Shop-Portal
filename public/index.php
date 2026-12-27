@@ -51,6 +51,8 @@ if ($path !== '/') {
 $routes = [
     ['GET', '/', fn() => $shop->home()],
     ['GET', '/catalog', fn() => $shop->catalog()],
+    ['GET', '/search/suggestions', fn() => $shop->searchSuggestions()],
+    ['POST', '/search/recent/clear', fn() => $shop->clearRecentSearches()],
     ['GET', '/product/{id}', fn(int $id) => $shop->product($id)],
     ['POST', '/product/{id}/reviews', fn(int $id) => $review->create($id)],
     ['POST', '/reviews/{id}/delete', fn(int $id) => $review->delete($id)],

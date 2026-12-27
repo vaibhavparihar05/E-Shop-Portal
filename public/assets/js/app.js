@@ -35,13 +35,31 @@
     button.addEventListener('click', function () { window.print(); });
   });
 
-  // Debounced catalog search: submit the filter form shortly after typing stops.
+  // Debounced search suggestions: fill the datalist from the JSON endpoint
+  // while typing. Submitting stays explicit (Enter / Apply) so a suggestion
+  // can actually be picked; without JS the plain search form still works.
   var search = document.querySelector('[data-search-input]');
-  if (search && search.form) {
+  var datalist = document.querySelector('[data-search-suggestions]');
+  if (search && datalist && window.fetch) {
     var timer = null;
     search.addEventListener('input', function () {
       clearTimeout(timer);
-      timer = setTimeout(function () { search.form.requestSubmit(); }, 700);
+      var q = search.value.trim();
+      if (q.length < 2) { datalist.innerHTML = ''; return; }
+      timer = setTimeout(function () {
+        fetch('/search/suggestions?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            datalist.innerHTML = '';
+            if (!data || !data.suggestions) return;
+            data.suggestions.forEach(function (label) {
+              var option = document.createElement('option');
+              option.value = label;
+              datalist.appendChild(option);
+            });
+          })
+          .catch(function () { /* suggestions are an enhancement only */ });
+      }, 250);
     });
   }
 })();

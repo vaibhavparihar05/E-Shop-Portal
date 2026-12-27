@@ -2,6 +2,43 @@
 
 All notable changes to E-Shop Portal v2. Dates are IST.
 
+## 2026-12-27 — Relevance search with typo tolerance
+
+- Catalog search is now relevance-ranked instead of SQL `LIKE` order:
+  pure `SearchService` scores a capped candidate set (1,000 products,
+  `ProductRepository::candidates`) with field weights
+  title > brand > category > description, exact-token > prefix >
+  substring > typo match strengths, and an exact-phrase title bonus.
+  "Best match" is the default sort when searching; explicit
+  price/name sorts still win, and pagination applies after ranking.
+- Typo tolerance via Damerau edit distance (adjacent transposition
+  costs 1, so `iphnoe` and `samsng` find the intended product);
+  tolerance grows with token length and short tokens (<4 chars) never
+  typo-match, so `tv` cannot match unrelated words.
+- `GET /search/suggestions?q=…` JSON endpoint (names/brands/categories,
+  prefix + typo matches, deduplicated) feeding a datalist in the
+  catalog search box via debounced fetch — progressive enhancement,
+  the plain form works without JS. Search no longer auto-submits while
+  typing, so a suggestion can actually be picked.
+- Recent searches kept in the session (max 8, case-insensitive dedupe,
+  most recent first) as chips under the filters, with a CSRF-protected
+  clear action. Zero-results pages show "did you mean" corrections
+  built from the catalog vocabulary.
+- 10 new DB-free PHPUnit tests (55 total): field-weight ordering,
+  relevance ranking dropping non-matches, typo/prefix/phrase/multi-token
+  matching, suggestions, closest-query corrections, recent-search
+  dedupe/cap/cleanup, tokenization. Ranking arithmetic was mirrored
+  and verified in Python; PHP is not available in the authoring
+  sandbox, so lint/tests run in GitHub CI. Commit/CI recorded after push.
+- Honest limits: this is in-PHP ranking over a capped candidate set,
+  not Elasticsearch or MySQL FULLTEXT — fine at demo-catalog scale,
+  wrong tool for a large catalog (roadmap). No stemming/synonyms,
+  no faceted filters, suggestions cover names/brands/categories only,
+  recent searches are session-only.
+- Why: `LIKE %q%` with featured ordering buried exact title matches
+  under description mentions and returned nothing for one-letter
+  typos — the two most common ways real shoppers search.
+
 ## 2026-12-27 — Order tracking timeline + printable invoice
 
 - New `order_status_history` table: in `database/schema.sql` for fresh
