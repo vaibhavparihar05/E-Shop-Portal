@@ -2,6 +2,42 @@
 
 All notable changes to E-Shop Portal v2. Dates are IST.
 
+## 2026-12-27 — Order tracking timeline + printable invoice
+
+- New `order_status_history` table: in `database/schema.sql` for fresh
+  installs, plus idempotent
+  `database/migrations/2026-12-27_order_status_history.sql` for existing
+  databases. The migration backfills only each existing order's
+  `placed` step from its `created_at`.
+- Status changes are recorded transactionally: checkout records
+  `placed`; admin status updates (already existing) now write a history
+  row in the same transaction, skipping no-op re-sets so the timeline
+  never gains duplicates.
+- My-orders shows a placed → confirmed → shipped → delivered timeline
+  (cancelled as a terminal step) with recorded timestamps; steps that
+  were never recorded (pre-history orders) show no timestamp instead of
+  an invented one. Pure logic in `OrderService::timeline()`.
+- Printable invoice at `/orders/{id}/invoice` (owner or admin only,
+  others 404): item lines, subtotal, discount, taxable value,
+  GST-included component, shipping, total, payment method, tracking
+  timeline, print stylesheet. Coupon code/discount are still not
+  persisted on the order, so the discount is derived exactly as
+  subtotal + shipping − total and labelled "code not stored";
+  inconsistent stored figures are flagged on the invoice.
+- 9 new DB-free PHPUnit tests (45 total): timeline states for
+  placed/shipped/delivered/cancelled, no invented timestamps,
+  earliest-history-wins, invoice totals with/without coupon,
+  free-shipping coupon, GST-after-discount arithmetic, inconsistency
+  detection.
+- Honest limits: no email/push notification on status change yet, no
+  PDF generation (browser print only), no GSTIN/seller tax details on
+  the invoice (demo store), coupon code still not stored per order.
+  PHP is not available in the authoring sandbox, so lint/tests run in
+  GitHub CI. Commit/CI recorded after push.
+- Why: order tracking was a status badge only; a real timeline +
+  invoice is what customers expect after checkout and exercises
+  transactional history recording.
+
 ## 2026-12-27 — Product reviews
 
 - New `product_reviews` table (FKs to products/users with cascade delete,

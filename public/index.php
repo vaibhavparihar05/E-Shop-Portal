@@ -74,6 +74,7 @@ $routes = [
     ['GET', '/checkout', fn() => $order->checkoutForm()],
     ['POST', '/checkout', fn() => $order->checkout()],
     ['GET', '/orders', fn() => $order->myOrders()],
+    ['GET', '/orders/{id}/invoice', fn(int $id) => $order->invoice($id)],
     ['GET', '/admin', fn() => $admin->dashboard()],
     ['GET', '/admin/products', fn() => $admin->products()],
     ['GET', '/admin/products/new', fn() => $admin->productForm()],

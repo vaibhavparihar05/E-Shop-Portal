@@ -16,7 +16,9 @@
         <?php endforeach; ?>
       </ul>
       <p class="muted">Deliver to: <?= e($order['address']) ?> — <?= e($order['pincode']) ?></p>
-      <p><strong>Total: <?= e(format_inr($order['total'])) ?></strong></p>
+      <?php $timeline = $order['timeline']; require __DIR__ . '/partials/order_timeline.php'; ?>
+      <p><strong>Total: <?= e(format_inr($order['total'])) ?></strong>
+        · <a href="/orders/<?= e($order['id']) ?>/invoice">View / print invoice</a></p>
     </section>
   <?php endforeach; ?>
 <?php endif; ?>

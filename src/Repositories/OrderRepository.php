@@ -34,6 +34,7 @@ final class OrderRepository
                 'status' => 'placed',
             ]);
             $orderId = (int) $this->pdo->lastInsertId();
+            $this->recordStatus($orderId, 'placed');
 
             $itemStmt = $this->pdo->prepare(
                 'INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity)
@@ -74,6 +75,56 @@ final class OrderRepository
         return $stmt->fetchAll();
     }
 
+    /** One order with customer details, or null. Caller enforces ownership. */
+    public function findById(int $id): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT o.*, u.name AS customer_name, u.email AS customer_email
+             FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = :id'
+        );
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        return $row === false ? null : $row;
+    }
+
+    /** Status-history rows for one order, oldest first. */
+    public function historyFor(int $orderId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT status, created_at FROM order_status_history
+             WHERE order_id = :order_id ORDER BY created_at ASC, id ASC'
+        );
+        $stmt->execute(['order_id' => $orderId]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Status history for many orders in one query, grouped by order id.
+     * @param int[] $orderIds
+     * @return array<int, array<int, array{status: string, created_at: string}>>
+     */
+    public function historyForOrders(array $orderIds): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $orderIds)));
+        if ($ids === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT order_id, status, created_at FROM order_status_history
+             WHERE order_id IN ($placeholders) ORDER BY created_at ASC, id ASC"
+        );
+        $stmt->execute($ids);
+        $grouped = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $grouped[(int) $row['order_id']][] = [
+                'status' => $row['status'],
+                'created_at' => $row['created_at'],
+            ];
+        }
+        return $grouped;
+    }
+
     public function allWithCustomer(): array
     {
         return $this->pdo->query(
@@ -82,13 +133,39 @@ final class OrderRepository
         )->fetchAll();
     }
 
+    /**
+     * Update an order's status and record the change in
+     * order_status_history (same transaction). Re-setting the current
+     * status records nothing, so the timeline never gains duplicates.
+     */
     public function updateStatus(int $id, string $status): void
     {
         if (!in_array($status, self::STATUSES, true)) {
             return;
         }
-        $stmt = $this->pdo->prepare('UPDATE orders SET status = :status WHERE id = :id');
-        $stmt->execute(['status' => $status, 'id' => $id]);
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare('SELECT status FROM orders WHERE id = :id FOR UPDATE');
+            $stmt->execute(['id' => $id]);
+            $current = $stmt->fetchColumn();
+            if ($current !== false && $current !== $status) {
+                $update = $this->pdo->prepare('UPDATE orders SET status = :status WHERE id = :id');
+                $update->execute(['status' => $status, 'id' => $id]);
+                $this->recordStatus($id, $status);
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    private function recordStatus(int $orderId, string $status): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO order_status_history (order_id, status) VALUES (:order_id, :status)'
+        );
+        $stmt->execute(['order_id' => $orderId, 'status' => $status]);
     }
 
     public function stats(): array

@@ -31,6 +31,10 @@
     });
   });
 
+  document.querySelectorAll('[data-print]').forEach(function (button) {
+    button.addEventListener('click', function () { window.print(); });
+  });
+
   // Debounced catalog search: submit the filter form shortly after typing stops.
   var search = document.querySelector('[data-search-input]');
   if (search && search.form) {

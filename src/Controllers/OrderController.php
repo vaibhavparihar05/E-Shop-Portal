@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Repositories\OrderRepository;
 use App\Security\Csrf;
+use App\Services\OrderService;
 use App\Services\Validator;
 
 final class OrderController
@@ -84,11 +85,43 @@ final class OrderController
     {
         $this->requireLogin();
         $orders = $this->orders->forUser((int) current_user()['id']);
+        $histories = $this->orders->historyForOrders(
+            array_map(static fn(array $o): int => (int) $o['id'], $orders)
+        );
         foreach ($orders as &$order) {
             $order['items'] = $this->orders->itemsFor((int) $order['id']);
+            $order['timeline'] = OrderService::timeline(
+                (string) $order['status'],
+                $histories[(int) $order['id']] ?? [],
+                (string) $order['created_at']
+            );
         }
         unset($order);
         view('orders', ['title' => 'My orders — E-Shop Portal', 'orders' => $orders]);
+    }
+
+    /** Printable invoice. Owner or admin only; others get a 404. */
+    public function invoice(int $id): void
+    {
+        $this->requireLogin();
+        $order = $this->orders->findById($id);
+        if ($order === null
+            || ((int) $order['user_id'] !== (int) current_user()['id'] && !is_admin())) {
+            http_response_code(404);
+            view('errors/404', ['title' => 'Not found — E-Shop Portal']);
+            return;
+        }
+        $items = $this->orders->itemsFor($id);
+        view('invoice', [
+            'title' => 'Invoice #' . $id . ' — E-Shop Portal',
+            'order' => $order,
+            'invoice' => OrderService::invoice($order, $items),
+            'timeline' => OrderService::timeline(
+                (string) $order['status'],
+                $this->orders->historyFor($id),
+                (string) $order['created_at']
+            ),
+        ]);
     }
 
     private function requireLogin(): void

@@ -35,6 +35,8 @@ clean layered structure (front controller → controllers → repositories/servi
 - **Wishlist:** save/remove from product cards and detail pages (works for guests, out-of-stock items included), wishlist page with move-to-cart, header count badge — session-based (max 50 items), so it does not persist across devices/logins; a DB-backed per-account wishlist is the roadmap upgrade
 - **Reviews:** logged-in customers rate products 1–5 stars with headline + body (validated server-side, CSRF, escaped output); average rating + count on product cards and detail pages, paginated review list (5/page, newest first), one review per customer per product (posting again edits yours), delete your own review. No verified-purchase badge or moderation queue yet
 - **Checkout:** login required, address + pincode validation, COD/UPI/Card recorded choice, order confirmation, stock decremented in a transaction
+- **Order tracking:** my-orders shows a placed → confirmed → shipped → delivered timeline (cancelled shown as a terminal step) backed by an `order_status_history` table recorded transactionally at checkout and on every admin status change. Orders from before the history table only have their placed timestamp — later steps show without a time rather than an invented one
+- **Invoice:** printable invoice per order (`/orders/{id}/invoice`, owner or admin only, others get 404) with item lines, discount, taxable value, GST-included component, shipping and total; print stylesheet hides site chrome. The coupon code is not stored on the order, so a coupon discount is derived exactly as subtotal + shipping − total and labelled as such
 - **Accounts:** register/login/logout, role-based admin guard
 - **Contact:** query form stored in DB for admin review
 - **Admin:** dashboard stats (revenue, orders, products, users, queries), product CRUD, order status updates, user list, query list
@@ -75,10 +77,14 @@ php database/seed.php
 php -S localhost:8080 -t public
 ```
 
-Existing database from before 2026-12-27? Apply the reviews migration once:
+Existing database from before 2026-12-27? Apply the reviews and order-history
+migrations once:
 `mysql -u root -p eshopdb < database/migrations/2026-12-27_product_reviews.sql`
-(fresh installs get the table from `schema.sql`; Docker volumes created earlier
-need the migration too, since MySQL init scripts only run on an empty volume).
+`mysql -u root -p eshopdb < database/migrations/2026-12-27_order_status_history.sql`
+(fresh installs get the tables from `schema.sql`; Docker volumes created earlier
+need the migrations too, since MySQL init scripts only run on an empty volume.
+The order-history migration backfills only each existing order's placed step
+from its `created_at` — no later timestamps are invented).
 
 
 ## Demo accounts (local only)
@@ -113,7 +119,7 @@ src/Services/           Pure logic: CartService (totals/GST/shipping), CouponSer
 src/Security/Csrf.php   CSRF token generation/validation
 src/Views/              Templates rendered inside a shared layout, escaped with e()
 database/               schema.sql, seed.sql (catalog), seed.php (demo users), migrations/ (existing DBs)
-tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, reviews, validation, CSRF, formatting)
+tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, reviews, order timeline/invoice, validation, CSRF, formatting)
 ```
 
 ## Security notes
@@ -145,7 +151,8 @@ Dependabot or `automerge`-labelled PRs, and only after required checks pass
 - DB-backed coupons with per-user redemption limits (config-defined coupons shipped 2026-12-27; coupon code/discount are not yet persisted on the order record — the stored total is correct)
 - Product image uploads with validation + object storage
 - REST API + mobile-friendly PWA shell
-- Email notifications for order status changes
+- Email notifications for order status changes (status history now recorded; sending is the remaining piece)
+- Persist coupon code/discount on the order record (invoice currently derives the discount; see Features)
 - Full-text search and faceted filters
 
 ## Author
