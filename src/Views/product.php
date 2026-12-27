@@ -18,6 +18,8 @@
     <?php else: ?>
       <p class="stock out-stock">Out of stock</p>
     <?php endif; ?>
+    <?php $returnTo = '/product/' . (int) $product['id'];
+          require __DIR__ . '/partials/wishlist_button.php'; ?>
     <ul class="trust-list">
       <li>Free shipping above ₹999</li>
       <li>COD, UPI or card recorded at checkout (demo — no gateway)</li>

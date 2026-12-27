@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Security\Csrf;
+use App\Services\WishlistService;
 
 /** Escape output for HTML context. Use for every dynamic value in views. */
 function e(mixed $value): string
@@ -52,6 +53,16 @@ function is_admin(): bool
 function cart_count(): int
 {
     return array_sum(array_map('intval', $_SESSION['cart'] ?? []));
+}
+
+function wishlist_count(): int
+{
+    return WishlistService::count((array) ($_SESSION['wishlist'] ?? []));
+}
+
+function in_wishlist(int $productId): bool
+{
+    return WishlistService::contains((array) ($_SESSION['wishlist'] ?? []), $productId);
 }
 
 /** Render a view inside the shared layout. */

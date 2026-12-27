@@ -7,6 +7,7 @@ use App\Controllers\AuthController;
 use App\Controllers\CartController;
 use App\Controllers\OrderController;
 use App\Controllers\ShopController;
+use App\Controllers\WishlistController;
 use App\Database\Database;
 use App\Repositories\OrderRepository;
 use App\Repositories\ProductRepository;
@@ -32,6 +33,7 @@ $queries = new QueryRepository($pdo);
 $shop = new ShopController($products, $queries);
 $auth = new AuthController($users);
 $cart = new CartController($products);
+$wishlist = new WishlistController($products);
 $order = new OrderController($orders, $cart);
 $admin = new AdminController($products, $orders, $users, $queries);
 
@@ -57,6 +59,10 @@ $routes = [
     ['POST', '/cart/add', fn() => $cart->add()],
     ['POST', '/cart/update', fn() => $cart->update()],
     ['POST', '/cart/remove', fn() => $cart->remove()],
+    ['GET', '/wishlist', fn() => $wishlist->index()],
+    ['POST', '/wishlist/toggle', fn() => $wishlist->toggle()],
+    ['POST', '/wishlist/remove', fn() => $wishlist->remove()],
+    ['POST', '/wishlist/move-to-cart', fn() => $wishlist->moveToCart()],
     ['GET', '/checkout', fn() => $order->checkoutForm()],
     ['POST', '/checkout', fn() => $order->checkout()],
     ['GET', '/orders', fn() => $order->myOrders()],

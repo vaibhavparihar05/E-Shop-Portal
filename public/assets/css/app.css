@@ -106,3 +106,7 @@ fieldset{border:1px solid var(--border);border-radius:12px;display:grid;gap:8px}
   .main-nav.open{display:flex}
   .summary{max-width:none}
 }
+
+.wishlist-form{margin-top:8px}
+.wishlist-btn.is-saved{color:var(--danger);border-color:var(--danger);font-weight:750}
+.product-detail .wishlist-form{max-width:260px;margin-top:12px}

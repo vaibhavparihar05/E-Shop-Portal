@@ -22,6 +22,7 @@
     <?php endif; ?>
   </nav>
   <div class="header-actions">
+    <a class="cart-link" href="/wishlist" aria-label="Wishlist">Wishlist <span class="badge" data-wishlist-count><?= e(wishlist_count()) ?></span></a>
     <a class="cart-link" href="/cart" aria-label="Cart">Cart <span class="badge" data-cart-count><?= e(cart_count()) ?></span></a>
     <?php if ($user === null): ?>
       <a class="btn btn-ghost" href="/login">Sign in</a>

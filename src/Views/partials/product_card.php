@@ -18,5 +18,7 @@
       <p class="stock out-stock">Out of stock</p>
       <button class="btn btn-block" disabled>Unavailable</button>
     <?php endif; ?>
+    <?php $returnTo = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/catalog', PHP_URL_PATH) ?: '/catalog');
+          require __DIR__ . '/wishlist_button.php'; ?>
   </div>
 </article>
