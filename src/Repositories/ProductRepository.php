@@ -16,6 +16,14 @@ final class ProductRepository
 
     public function __construct(private PDO $pdo) {}
 
+    /** Review aggregate columns + join, shared by listing/detail queries. */
+    private const REVIEW_SELECT = ', COALESCE(r.review_count, 0) AS review_count,
+        COALESCE(r.review_average, 0) AS review_average';
+    private const REVIEW_JOIN = ' LEFT JOIN (
+            SELECT product_id, COUNT(*) AS review_count, AVG(rating) AS review_average
+            FROM product_reviews GROUP BY product_id
+        ) r ON r.product_id = p.id';
+
     public function categories(): array
     {
         return $this->pdo->query('SELECT * FROM categories ORDER BY name')->fetchAll();
@@ -24,8 +32,8 @@ final class ProductRepository
     public function featured(int $limit = 8): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT p.*, c.name AS category_name FROM products p
-             JOIN categories c ON c.id = p.category_id
+            'SELECT p.*, c.name AS category_name' . self::REVIEW_SELECT . ' FROM products p
+             JOIN categories c ON c.id = p.category_id' . self::REVIEW_JOIN . '
              WHERE p.is_featured = 1 ORDER BY p.id DESC LIMIT :limit'
         );
         $stmt->bindValue('limit', $limit, PDO::PARAM_INT);
@@ -54,8 +62,8 @@ final class ProductRepository
         $total = (int) $count->fetchColumn();
 
         $stmt = $this->pdo->prepare(
-            "SELECT p.*, c.name AS category_name FROM products p
-             JOIN categories c ON c.id = p.category_id
+            "SELECT p.*, c.name AS category_name" . self::REVIEW_SELECT . " FROM products p
+             JOIN categories c ON c.id = p.category_id" . self::REVIEW_JOIN . "
              WHERE $whereSql ORDER BY $order LIMIT :limit OFFSET :offset"
         );
         foreach ($params as $key => $value) {
@@ -70,8 +78,8 @@ final class ProductRepository
     public function find(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT p.*, c.name AS category_name FROM products p
-             JOIN categories c ON c.id = p.category_id WHERE p.id = :id LIMIT 1'
+            'SELECT p.*, c.name AS category_name' . self::REVIEW_SELECT . ' FROM products p
+             JOIN categories c ON c.id = p.category_id' . self::REVIEW_JOIN . ' WHERE p.id = :id LIMIT 1'
         );
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
@@ -85,7 +93,10 @@ final class ProductRepository
             return [];
         }
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $stmt = $this->pdo->prepare("SELECT * FROM products WHERE id IN ($placeholders)");
+        $stmt = $this->pdo->prepare(
+            'SELECT p.*' . self::REVIEW_SELECT . ' FROM products p' . self::REVIEW_JOIN
+            . " WHERE p.id IN ($placeholders)"
+        );
         $stmt->execute(array_values($ids));
         return $stmt->fetchAll();
     }

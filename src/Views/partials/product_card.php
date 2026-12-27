@@ -7,6 +7,7 @@
     <p class="eyebrow"><?= e($product['category_name'] ?? '') ?> · <?= e($product['brand'] ?? '') ?></p>
     <h3><a href="/product/<?= e($product['id']) ?>"><?= e($product['name']) ?></a></h3>
     <p class="price"><?= e(format_inr($product['price'])) ?></p>
+    <p><?= rating_html($product) ?></p>
     <?php if ((int) $product['stock'] > 0): ?>
       <p class="stock in-stock">In stock (<?= e($product['stock']) ?>)</p>
       <form method="post" action="/cart/add" data-add-to-cart>

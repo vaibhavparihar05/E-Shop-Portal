@@ -5,6 +5,8 @@ namespace App\Controllers;
 
 use App\Repositories\ProductRepository;
 use App\Repositories\QueryRepository;
+use App\Repositories\ReviewRepository;
+use App\Services\ReviewService;
 use App\Security\Csrf;
 
 final class ShopController
@@ -12,6 +14,7 @@ final class ShopController
     public function __construct(
         private ProductRepository $products,
         private QueryRepository $queries,
+        private ReviewRepository $reviews,
     ) {}
 
     public function home(): void
@@ -52,7 +55,19 @@ final class ShopController
             view('errors/404', ['title' => 'Not found']);
             return;
         }
-        view('product', ['title' => $product['name'] . ' — E-Shop Portal', 'product' => $product]);
+        $summary = $this->reviews->summaryForProduct($id);
+        $page = ReviewService::clampPage(max(1, (int) ($_GET['reviews_page'] ?? 1)), $summary['count']);
+        $result = $this->reviews->listForProduct($id, $page, ReviewService::PER_PAGE);
+        $user = current_user();
+        view('product', [
+            'title' => $product['name'] . ' — E-Shop Portal',
+            'product' => $product,
+            'reviewSummary' => $summary,
+            'reviews' => $result['items'],
+            'reviewsPage' => $page,
+            'reviewsPages' => max(1, (int) ceil($summary['count'] / ReviewService::PER_PAGE)),
+            'ownReview' => $user === null ? null : $this->reviews->findByUserAndProduct($id, (int) $user['id']),
+        ]);
     }
 
     public function contactForm(): void

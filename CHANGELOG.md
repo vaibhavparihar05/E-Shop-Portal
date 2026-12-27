@@ -2,6 +2,34 @@
 
 All notable changes to E-Shop Portal v2. Dates are IST.
 
+## 2026-12-27 — Product reviews
+
+- New `product_reviews` table (FKs to products/users with cascade delete,
+  `CHECK (rating BETWEEN 1 AND 5)`, `UNIQUE(product_id, user_id)`):
+  in `database/schema.sql` for fresh installs, plus idempotent
+  `database/migrations/2026-12-27_product_reviews.sql` for existing
+  databases (Docker init scripts only run on an empty volume).
+- Logged-in customers post 1–5 star reviews with headline + body
+  (server-side validation in pure `ReviewService`, POST + CSRF, all
+  output escaped with `e()`); posting again edits your existing review
+  instead of stacking duplicates. Guests see a sign-in prompt.
+- Average rating + review count on product cards (home/catalog/wishlist)
+  and the detail page via a LEFT JOIN aggregate in `ProductRepository`;
+  detail page lists reviews newest-first, 5 per page with pagination.
+- Delete your own review — ownership is enforced in the DELETE query
+  itself (`WHERE id = ? AND user_id = ?`), so a forged id deletes nothing.
+- 8 new DB-free PHPUnit tests (36 total): rating bounds (incl. fractional
+  and non-numeric), title/body limits, aggregation average/distribution,
+  star/label rendering, page clamping.
+- Honest limits: no verified-purchase badge, no moderation queue, no
+  helpful votes; validation errors flash the first message and the form
+  does not preserve input across the redirect. PHP is not available in
+  the authoring sandbox, so lint/tests run in GitHub CI.
+- Why: reviews/ratings were the top remaining storefront roadmap item and
+  the first feature needing a real migration — done properly with both
+  fresh-schema and existing-DB paths.
+- Commit/CI: recorded after push.
+
 ## 2026-12-27 — Coupons
 
 - Config-defined coupon codes (no schema migration): `WELCOME10` (10% off,

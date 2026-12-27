@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Security\Csrf;
+use App\Services\ReviewService;
 use App\Services\WishlistService;
 
 /** Escape output for HTML context. Use for every dynamic value in views. */
@@ -63,6 +64,20 @@ function wishlist_count(): int
 function in_wishlist(int $productId): bool
 {
     return WishlistService::contains((array) ($_SESSION['wishlist'] ?? []), $productId);
+}
+
+/** Star rating line for a product row carrying review_count/review_average. */
+function rating_html(array $product): string
+{
+    $count = (int) ($product['review_count'] ?? 0);
+    $average = (float) ($product['review_average'] ?? 0);
+    if ($count <= 0) {
+        return '<span class="rating muted">No reviews yet</span>';
+    }
+    return '<span class="rating" role="img" aria-label="Rated '
+        . e(number_format($average, 1)) . ' out of 5 from ' . e($count) . ' review(s)">'
+        . '<span aria-hidden="true">' . e(ReviewService::stars($average)) . '</span> '
+        . e(ReviewService::label($average, $count)) . '</span>';
 }
 
 /** Render a view inside the shared layout. */

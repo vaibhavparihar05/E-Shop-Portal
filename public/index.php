@@ -6,12 +6,14 @@ use App\Controllers\AdminController;
 use App\Controllers\AuthController;
 use App\Controllers\CartController;
 use App\Controllers\OrderController;
+use App\Controllers\ReviewController;
 use App\Controllers\ShopController;
 use App\Controllers\WishlistController;
 use App\Database\Database;
 use App\Repositories\OrderRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\QueryRepository;
+use App\Repositories\ReviewRepository;
 use App\Repositories\UserRepository;
 
 $root = dirname(__DIR__);
@@ -30,7 +32,9 @@ $products = new ProductRepository($pdo);
 $users = new UserRepository($pdo);
 $orders = new OrderRepository($pdo);
 $queries = new QueryRepository($pdo);
-$shop = new ShopController($products, $queries);
+$reviews = new ReviewRepository($pdo);
+$shop = new ShopController($products, $queries, $reviews);
+$review = new ReviewController($products, $reviews);
 $auth = new AuthController($users);
 $cart = new CartController($products);
 $wishlist = new WishlistController($products);
@@ -48,6 +52,8 @@ $routes = [
     ['GET', '/', fn() => $shop->home()],
     ['GET', '/catalog', fn() => $shop->catalog()],
     ['GET', '/product/{id}', fn(int $id) => $shop->product($id)],
+    ['POST', '/product/{id}/reviews', fn(int $id) => $review->create($id)],
+    ['POST', '/reviews/{id}/delete', fn(int $id) => $review->delete($id)],
     ['GET', '/contact', fn() => $shop->contactForm()],
     ['POST', '/contact', fn() => $shop->contactSubmit()],
     ['GET', '/register', fn() => $auth->registerForm()],

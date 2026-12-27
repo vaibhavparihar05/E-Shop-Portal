@@ -115,3 +115,10 @@ fieldset{border:1px solid var(--border);border-radius:12px;display:grid;gap:8px}
 .coupon-applied{color:var(--success);font-weight:650;margin:10px 0 4px}
 .coupon-hint{font-size:.9rem}
 .discount-row{color:var(--success);font-weight:700}
+.rating{color:#b45309;font-weight:650}
+.rating.muted{color:var(--muted);font-weight:550}
+.reviews{margin-top:40px}
+.review-list{list-style:none;padding:0;display:grid;gap:16px}
+.review{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.review-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 6px}
+.review-form{max-width:560px;margin-top:24px}
