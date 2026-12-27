@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Config\Config;
 use App\Controllers\AdminController;
+use App\Controllers\ApiController;
 use App\Controllers\AuthController;
 use App\Controllers\CartController;
 use App\Controllers\OrderController;
@@ -40,7 +41,9 @@ $auth = new AuthController($users);
 $cart = new CartController($products);
 $wishlist = new WishlistController($products);
 $order = new OrderController($orders, $cart);
-$admin = new AdminController($products, $orders, $users, $queries, new AnalyticsRepository($pdo));
+$analytics = new AnalyticsRepository($pdo);
+$admin = new AdminController($products, $orders, $users, $queries, $analytics);
+$api = new ApiController($products, $orders, $users, $queries, $analytics);
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = '/' . trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
@@ -89,6 +92,12 @@ $routes = [
     ['POST', '/admin/orders/{id}/status', fn(int $id) => $admin->orderStatus($id)],
     ['GET', '/admin/users', fn() => $admin->users()],
     ['GET', '/admin/queries', fn() => $admin->queries()],
+    ['GET', '/api/products', fn() => $api->products()],
+    ['GET', '/api/products/{id}', fn(int $id) => $api->product($id)],
+    ['GET', '/api/categories', fn() => $api->categories()],
+    ['GET', '/api/admin/stats', fn() => $api->adminStats()],
+    ['GET', '/api/openapi.json', fn() => $api->openApi()],
+    ['GET', '/api/docs', fn() => $api->docs()],
 ];
 
 foreach ($routes as [$routeMethod, $pattern, $handler]) {
@@ -100,6 +109,11 @@ foreach ($routes as [$routeMethod, $pattern, $handler]) {
         $handler(...array_map('intval', array_slice($matches, 1)));
         exit;
     }
+}
+
+if (str_starts_with($path, '/api/')) {
+    $api->fallback($method, $path);
+    exit;
 }
 
 http_response_code(404);

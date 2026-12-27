@@ -29,6 +29,18 @@ final class ProductRepository
         return $this->pdo->query('SELECT * FROM categories ORDER BY name')->fetchAll();
     }
 
+    /** Categories with product counts, for the JSON API. */
+    public function categoriesWithCounts(): array
+    {
+        return $this->pdo->query(
+            'SELECT c.*, COUNT(p.id) AS product_count
+             FROM categories c
+             LEFT JOIN products p ON p.category_id = c.id
+             GROUP BY c.id, c.name, c.slug
+             ORDER BY c.name'
+        )->fetchAll();
+    }
+
     public function featured(int $limit = 8): array
     {
         $stmt = $this->pdo->prepare(

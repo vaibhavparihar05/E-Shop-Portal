@@ -41,6 +41,7 @@ clean layered structure (front controller → controllers → repositories/servi
 - **Accounts:** register/login/logout, role-based admin guard
 - **Contact:** query form stored in DB for admin review
 - **Admin:** dashboard stats (revenue, orders, products, users, queries) plus analytics — revenue by day (7/30-day toggle, zero-filled), average order value, cancellation rate, orders by status, top products by units, low-stock alerts (≤5, out-of-stock flagged, edit links), derived coupon-discount total, review average + distribution; product CRUD, order status updates, user list, query list. Aggregation is pure PHP (`AnalyticsService`, unit-tested) over bounded prepared-query row fetches (`AnalyticsRepository`); figures are demo-store order totals, not payment settlement, and coupon discount is derived because the code is not stored on orders
+- **REST API:** read-only JSON API — public catalog endpoints `GET /api/products` (relevance search `q` with typo tolerance, `category_id`/`brand`/`min_price`/`max_price`/`in_stock`/`featured` filters, sorting, pagination `page`/`per_page` max 50), `GET /api/products/{id}`, `GET /api/categories` (with product counts); admin headline stats at `GET /api/admin/stats?range=7|30` behind an `X-Api-Key` header compared in constant time against the `ADMIN_API_KEY` env var (endpoint returns 503/disabled until that variable is set — never open by default). Responses use a `{data, meta}` envelope, errors `{error: {code, message, details?}}` (422 validation with per-field details, 401/404/405/429), and every response carries `X-RateLimit-Limit/Remaining/Reset` headers (fixed window per client IP, hashed before storage: public 60/min, admin 30/min, 429 + `Retry-After` beyond). Docs at `/api/docs`, OpenAPI 3.0 spec at `/api/openapi.json`. Honest limits: no write endpoints and no token auth for orders (customer order data stays behind the session login, deliberately not exposed); filtering runs in PHP over the same capped 1,000-product candidate set as search; rate-limit state is a locked temp file, single-server scale (multi-server would use Redis/a gateway)
 - **UX:** responsive layout, mobile nav, toast + debounced search suggestions (progressive enhancement — core flows work without JS), accessible labels and focus states
 - **PWA + performance:** installable web app manifest (standalone display, shortcuts to catalog/cart/orders, SVG icons incl. maskable), service worker (`/sw.js`) caching **only** static assets + an offline fallback page — HTML pages are network-first and never stored (they carry session state), non-GET and account/cart/checkout/admin paths are never intercepted, offline navigations show `/offline.html`; install button appears when the browser offers `beforeinstallprompt`, online/offline toasts; versioned asset URLs (`asset_url()`, `?v=<mtime>`) with immutable cache headers (`.htaccess`, `sw.js` itself `no-cache`), `content-visibility` on product cards, lazy/async decoding applied to any images. Caching policy is pure PHP (`PwaService`, unit-tested) mirrored in `sw.js`. Honest limits: no offline catalog/cart (prices, stock and session data are deliberately never cached), no background sync or push notifications, SVG icons only (some browsers prefer PNG 192/512 for install prompts), service workers require HTTPS or localhost
 
@@ -109,6 +110,7 @@ passwords. Never use them on a public deployment.
 | `DB_USER` | `eshop` | Database user |
 | `DB_PASS` | local-only value in compose | Database password |
 | `APP_ENV` | `local` | Environment label |
+| `ADMIN_API_KEY` | _(unset)_ | Enables `GET /api/admin/stats` via `X-Api-Key` header; unset = endpoint disabled (503) |
 
 ## Architecture
 
@@ -116,13 +118,13 @@ passwords. Never use them on a public deployment.
 public/index.php        Front controller + router (session hardening, route table)
 public/assets/          CSS design system + progressive-enhancement JS
 public/sw.js, manifest.webmanifest, offline.html   PWA shell (static-asset cache + offline fallback)
-src/Controllers/        Shop, Auth, Cart, Wishlist, Review, Order, Admin (thin; validation + flow)
+src/Controllers/        Shop, Auth, Cart, Wishlist, Review, Order, Admin, Api (thin; validation + flow)
 src/Repositories/       All SQL lives here — PDO prepared statements only
-src/Services/           Pure logic: CartService (totals/GST/shipping), CouponService, WishlistService, ReviewService, SearchService, AnalyticsService, OrderService, PwaService, Validator
+src/Services/           Pure logic: CartService (totals/GST/shipping), CouponService, WishlistService, ReviewService, SearchService, AnalyticsService, OrderService, PwaService, ApiService, Validator
 src/Security/Csrf.php   CSRF token generation/validation
 src/Views/              Templates rendered inside a shared layout, escaped with e()
 database/               schema.sql, seed.sql (catalog), seed.php (demo users), migrations/ (existing DBs)
-tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, reviews, order timeline/invoice, search, analytics, PWA caching policy, validation, CSRF, formatting) — 67 tests
+tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, reviews, order timeline/invoice, search, analytics, PWA caching policy, REST API validation/serializers/rate limits, validation, CSRF, formatting) — 75 tests
 ```
 
 ## Security notes
@@ -133,6 +135,7 @@ tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, revie
 - Session cookies HttpOnly + SameSite=Lax (+ Secure on HTTPS); session id regenerated on login
 - Role check on every admin route; output escaping on every dynamic value
 - Secrets come from environment variables; `.env` is git-ignored
+- Admin API key compared with `hash_equals`; unset `ADMIN_API_KEY` disables the stats endpoint rather than opening it; API rate-limit buckets key on a SHA-256 hash of the client IP, never the raw address
 
 ## Tests & CI
 
@@ -153,7 +156,8 @@ Dependabot or `automerge`-labelled PRs, and only after required checks pass
 - Review upgrades: verified-purchase badge, moderation queue, helpful votes (basic reviews shipped 2026-12-27)
 - DB-backed coupons with per-user redemption limits (config-defined coupons shipped 2026-12-27; coupon code/discount are not yet persisted on the order record — the stored total is correct)
 - Product image uploads with validation + object storage
-- REST API (PWA shell shipped 2026-12-27: manifest, service worker, offline page; offline catalog/background sync/push remain future work)
+- API write endpoints + per-user token auth if a mobile app needs orders (read-only catalog + API-key admin stats shipped 2026-12-27; customer orders deliberately not exposed yet)
+- Offline catalog/background sync/push (PWA shell shipped 2026-12-27: manifest, service worker, offline page)
 - Email notifications for order status changes (status history now recorded; sending is the remaining piece)
 - Persist coupon code/discount on the order record (invoice currently derives the discount; see Features)
 - Faceted filters and a real search index (MySQL FULLTEXT or Meilisearch/Elasticsearch) once the catalog outgrows the in-PHP relevance ranking shipped 2026-12-27 (candidate set capped at 1,000)

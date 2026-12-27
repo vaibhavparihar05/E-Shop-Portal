@@ -2,6 +2,52 @@
 
 All notable changes to E-Shop Portal v2. Dates are IST.
 
+## 2026-12-27 — REST API (public catalog + API-key admin stats)
+
+- Read-only JSON API: `GET /api/products` (relevance search `q` with
+  typo tolerance via the existing `SearchService`, `category_id`,
+  `brand`, `min_price`/`max_price`, `in_stock`, `featured` filters,
+  sorting incl. rating, pagination with `per_page` capped at 50),
+  `GET /api/products/{id}`, `GET /api/categories` with product counts
+  (new `ProductRepository::categoriesWithCounts`).
+- `GET /api/admin/stats?range=7|30`: headline orders/revenue, window
+  analytics, orders by status, top products, low stock and review
+  summary (reusing `AnalyticsService`). Requires the `X-Api-Key`
+  header, compared with `hash_equals` against `ADMIN_API_KEY` from
+  the environment; when the variable is unset the endpoint returns
+  503 (disabled, never open). Documented in `.env.example`/README.
+- Envelopes everywhere: success `{data, meta}` (pagination + echoed
+  filters), errors `{error: {code, message, details?}}` — 422 with
+  per-field validation details (unknown params rejected), 401, 404,
+  405 for non-GET on known API paths, 429 when rate-limited.
+  Unmatched `/api/*` paths return JSON, not the HTML 404 page.
+- Rate limiting: fixed window per client IP + scope (public 60/min,
+  admin 30/min), `X-RateLimit-Limit/Remaining/Reset` on every API
+  response and `Retry-After` on 429. Decision arithmetic is pure in
+  `ApiService`; state is a locked temp file keyed by a SHA-256 hash
+  of the IP (raw addresses never stored), failing open on storage
+  errors. Single-server scale — multi-server would use Redis/a
+  gateway, stated in code and README.
+- Docs: human page at `/api/docs`, OpenAPI 3.0 spec generated from
+  `ApiService::openApiSpec()` at `/api/openapi.json`. Service worker
+  now treats `/api/*` as network-only (policy in `PwaService`,
+  mirrored in `sw.js`, assertion added to the existing PWA test).
+- 8 new DB-free PHPUnit tests (75 total): query parsing/normalization
+  and rejection cases, search/filter/sort/pagination over fixtures,
+  serializers exposing only public fields, envelopes/pagination meta,
+  API-key comparison incl. disabled-when-unset, fixed-window rate
+  limits (block, retry-after, window reset, clock skew), OpenAPI
+  coverage/auth claims. PHP is not available in the authoring
+  sandbox, so lint/tests run in GitHub CI. Commit/CI recorded after
+  push.
+- Honest limits: no write endpoints; no token auth for orders —
+  customer order data stays behind the session login and is
+  deliberately not exposed; catalog filtering runs in PHP over the
+  capped 1,000-product candidate set (same limit as search).
+- Why: the roadmap's REST API item — a documented, rate-limited
+  catalog API a mobile app or partner could consume, without
+  weakening the session/CSRF model for customer data.
+
 ## 2026-12-27 — CI fix: numeric search tokens stay strings
 
 - `SearchService::closestQueries` cast vocabulary words back to

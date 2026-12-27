@@ -1,0 +1,44 @@
+{
+  "name": "E-Shop Portal",
+  "short_name": "E-Shop",
+  "description": "E-Shop Portal v2 — modern PHP/MySQL e-commerce demo store by Vaibhav Parihar. No real payments are processed.",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f7fb",
+  "theme_color": "#4f46e5",
+  "categories": ["shopping"],
+  "icons": [
+    {
+      "src": "/assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Catalog",
+      "url": "/catalog",
+      "description": "Browse and search products"
+    },
+    {
+      "name": "Cart",
+      "url": "/cart",
+      "description": "View your cart"
+    },
+    {
+      "name": "My orders",
+      "url": "/orders",
+      "description": "Track your orders"
+    }
+  ]
+}
