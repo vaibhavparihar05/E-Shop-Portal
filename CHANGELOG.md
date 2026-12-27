@@ -2,6 +2,37 @@
 
 All notable changes to E-Shop Portal v2. Dates are IST.
 
+## 2026-12-27 — Admin analytics dashboard
+
+- Admin dashboard gained an analytics section (`/admin?range=7|30`):
+  revenue by day with a 7/30-day toggle (zero-filled series, CSS bars),
+  average order value, cancellation rate, orders by status (pipeline
+  order, zero-filled), top 5 products by units, low-stock alerts
+  (≤5 units, out-of-stock flagged, edit links), derived
+  coupon-discount total, and review average + 1–5 distribution.
+- Aggregation is pure and DB-free in `AnalyticsService`;
+  `AnalyticsRepository` only fetches bounded rows with prepared
+  statements (window orders, all-time summary capped at 5,000,
+  items with order status, low-stock products, review ratings).
+- 8 new DB-free PHPUnit tests (63 total): zero-filled revenue series
+  excluding cancelled/out-of-window/malformed dates, 30-day window
+  and range clamping, status counts keeping unknown statuses,
+  top-product ranking excluding cancelled items, low-stock ordering,
+  derived coupon discount (FREESHIP correctly derives 0), review
+  average/distribution ignoring invalid ratings, AOV/cancellation
+  rate. Arithmetic mirrored and verified in Python; PHP is not
+  available in the authoring sandbox, so lint/tests run in GitHub
+  CI. Commit/CI recorded after push.
+- Honest limits: demo-store figures from recorded orders only —
+  revenue is non-cancelled order totals by placement day, not
+  payment settlement; coupon discount is derived
+  (subtotal + shipping − total) because the code is not stored;
+  all-time aggregates cap at the most recent 5,000 orders /
+  10,000 items, fine at demo scale, not a data warehouse.
+- Why: the dashboard showed lifetime totals only; daily revenue,
+  best sellers and low-stock alerts are what an admin actually
+  checks each morning.
+
 ## 2026-12-27 — Relevance search with typo tolerance
 
 - Catalog search is now relevance-ranked instead of SQL `LIKE` order:

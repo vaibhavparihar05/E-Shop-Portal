@@ -3,11 +3,13 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Repositories\AnalyticsRepository;
 use App\Repositories\OrderRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\QueryRepository;
 use App\Repositories\UserRepository;
 use App\Security\Csrf;
+use App\Services\AnalyticsService;
 use App\Services\Validator;
 
 final class AdminController
@@ -17,12 +19,32 @@ final class AdminController
         private OrderRepository $orders,
         private UserRepository $users,
         private QueryRepository $queries,
+        private ?AnalyticsRepository $analytics = null,
     ) {}
 
     public function dashboard(): void
     {
         $this->requireAdmin();
         $stats = $this->orders->stats();
+        $range = (int) ($_GET['range'] ?? 7) === 30 ? 30 : 7;
+        $today = date('Y-m-d');
+        $analytics = null;
+        if ($this->analytics !== null) {
+            $windowOrders = $this->analytics->ordersInWindow($range, $today);
+            $allOrders = $this->analytics->allOrdersSummary();
+            $analytics = [
+                'range' => $range,
+                'revenueByDay' => AnalyticsService::revenueByDay($windowOrders, $range, $today),
+                'windowHeadline' => AnalyticsService::headline($windowOrders),
+                'ordersByStatus' => AnalyticsService::ordersByStatus($allOrders),
+                'couponDiscount' => AnalyticsService::couponDiscount($allOrders),
+                'topProducts' => AnalyticsService::topProducts($this->analytics->itemsWithStatus()),
+                'lowStock' => AnalyticsService::lowStock(
+                    $this->analytics->lowStockProducts(AnalyticsService::LOW_STOCK_THRESHOLD)
+                ),
+                'reviews' => AnalyticsService::reviewSummary($this->analytics->reviewRatings()),
+            ];
+        }
         view('admin/dashboard', [
             'title' => 'Admin — E-Shop Portal',
             'stats' => $stats,
@@ -30,6 +52,7 @@ final class AdminController
             'userCount' => $this->users->count(),
             'queryCount' => $this->queries->count(),
             'recentOrders' => array_slice($this->orders->allWithCustomer(), 0, 5),
+            'analytics' => $analytics,
         ]);
     }
 

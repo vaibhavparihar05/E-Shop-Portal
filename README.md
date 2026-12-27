@@ -40,7 +40,7 @@ clean layered structure (front controller → controllers → repositories/servi
 - **Invoice:** printable invoice per order (`/orders/{id}/invoice`, owner or admin only, others get 404) with item lines, discount, taxable value, GST-included component, shipping and total; print stylesheet hides site chrome. The coupon code is not stored on the order, so a coupon discount is derived exactly as subtotal + shipping − total and labelled as such
 - **Accounts:** register/login/logout, role-based admin guard
 - **Contact:** query form stored in DB for admin review
-- **Admin:** dashboard stats (revenue, orders, products, users, queries), product CRUD, order status updates, user list, query list
+- **Admin:** dashboard stats (revenue, orders, products, users, queries) plus analytics — revenue by day (7/30-day toggle, zero-filled), average order value, cancellation rate, orders by status, top products by units, low-stock alerts (≤5, out-of-stock flagged, edit links), derived coupon-discount total, review average + distribution; product CRUD, order status updates, user list, query list. Aggregation is pure PHP (`AnalyticsService`, unit-tested) over bounded prepared-query row fetches (`AnalyticsRepository`); figures are demo-store order totals, not payment settlement, and coupon discount is derived because the code is not stored on orders
 - **UX:** responsive layout, mobile nav, toast + debounced search suggestions (progressive enhancement — core flows work without JS), accessible labels and focus states
 
 ## Screenshots
@@ -120,7 +120,7 @@ src/Services/           Pure logic: CartService (totals/GST/shipping), CouponSer
 src/Security/Csrf.php   CSRF token generation/validation
 src/Views/              Templates rendered inside a shared layout, escaped with e()
 database/               schema.sql, seed.sql (catalog), seed.php (demo users), migrations/ (existing DBs)
-tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, reviews, order timeline/invoice, validation, CSRF, formatting)
+tests/                  PHPUnit unit tests (cart maths, coupons, wishlist, reviews, order timeline/invoice, search, analytics, validation, CSRF, formatting) — 63 tests
 ```
 
 ## Security notes

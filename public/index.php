@@ -10,6 +10,7 @@ use App\Controllers\ReviewController;
 use App\Controllers\ShopController;
 use App\Controllers\WishlistController;
 use App\Database\Database;
+use App\Repositories\AnalyticsRepository;
 use App\Repositories\OrderRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\QueryRepository;
@@ -39,7 +40,7 @@ $auth = new AuthController($users);
 $cart = new CartController($products);
 $wishlist = new WishlistController($products);
 $order = new OrderController($orders, $cart);
-$admin = new AdminController($products, $orders, $users, $queries);
+$admin = new AdminController($products, $orders, $users, $queries, new AnalyticsRepository($pdo));
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = '/' . trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
